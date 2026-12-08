@@ -28,7 +28,11 @@ if (process.env.NODE_ENV !== "test") {
   app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 }
 
-const allowedOrigins = (process.env.CLIENT_URL ?? "").split(",");
+const allowedOrigins = (process.env.CLIENT_URL ??
+  (process.env.NODE_ENV === "production" ? "https://rupaka.fauki.com" : ""))
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 app.use(
   cors({

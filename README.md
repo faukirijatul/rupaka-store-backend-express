@@ -15,7 +15,7 @@ Stripe Checkout), order lifecycle management, and Cloudinary-backed product imag
 | **API base path** | `/api/v1` |
 
 Related: [Frontend repository](https://github.com/faukirijatul/ecommerce-frontend-react) ·
-[Live demo](https://tokobaju-nine.vercel.app)
+[Live demo](https://rupaka.fauki.com)
 
 ---
 
@@ -473,8 +473,9 @@ Deployment checklist:
 
 1. Add every variable from [Environment variables](#environment-variables) to the hosting
    provider's dashboard. Set `NODE_ENV=production`.
-2. Point `CLIENT_URL` at the deployed frontend origin(s); comma-separate multiple origins.
-3. Point `ORIGIN` at the frontend origin used for Stripe redirects (`/success`, `/cart`).
+2. Set `CLIENT_URL=https://rupaka.fauki.com` (comma-separate additional trusted origins if needed).
+   When unset in production, CORS defaults to this storefront; an existing value overrides the default.
+3. Set `ORIGIN=https://rupaka.fauki.com` for Stripe redirects (`/success`, `/cart`).
 4. Use a MongoDB Atlas cluster that allows connections from the hosting provider's egress IPs.
 5. Because production cookies are `secure` + `sameSite=none`, the API **must** be served over HTTPS
    and the frontend must call it with `withCredentials: true`.
