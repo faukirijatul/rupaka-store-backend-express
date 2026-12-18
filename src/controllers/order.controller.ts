@@ -363,6 +363,23 @@ export const stripeVerify: RequestHandler = async (req, res) => {
       { new: true }
     );
 
+    // Decrement stock for all products in the order
+    const orderProducts = order.products || [];
+    await Promise.all(
+      orderProducts.map((prod) =>
+        Product.findByIdAndUpdate(
+          prod.product,
+          {
+            $inc: {
+              "sizes.$[size].quantity": -(prod.quantity ?? 0),
+              sold: prod.quantity ?? 0,
+            },
+          },
+          { arrayFilters: [{ "size.size": prod.size }], new: true }
+        )
+      )
+    );
+
     res.status(200).json({
       success: true,
       message: "Payment Verified",
@@ -429,6 +446,23 @@ export const stripeWebhook: RequestHandler = async (req, res) => {
       { new: true }
     );
 
+    // Decrement stock for all products in the order
+    const orderProducts = order.products || [];
+    await Promise.all(
+      orderProducts.map((prod) =>
+        Product.findByIdAndUpdate(
+          prod.product,
+          {
+            $inc: {
+              "sizes.$[size].quantity": -(prod.quantity ?? 0),
+              sold: prod.quantity ?? 0,
+            },
+          },
+          { arrayFilters: [{ "size.size": prod.size }], new: true }
+        )
+      )
+    );
+
     res.status(200).json({
       success: true,
       message: "Payment verified via webhook",
@@ -436,8 +470,8 @@ export const stripeWebhook: RequestHandler = async (req, res) => {
     });
   }
 
-  // Return a 200 response for all other webhook events
-  res.status(200).json({ received: true });
+  return res.status(200).json({ received: true });
+
 };
 
 // Get all orders for the logged-in user
