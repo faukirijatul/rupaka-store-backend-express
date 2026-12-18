@@ -509,9 +509,10 @@ export const swaggerSpec = {
           },
         },
         responses: {
-          "200": jsonResponse("Product updated (response has no `success` flag)", {
+          "200": jsonResponse("Product updated", {
             type: "object",
             properties: {
+              success: { type: "boolean", example: true },
               message: { type: "string", example: "Product updated" },
               product: { type: "object" },
             },
