@@ -20,7 +20,7 @@ app.disable("x-powered-by");
 
 connectDb();
 
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "1mb", type: (req: any) => !req.path.includes("webhook") }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
