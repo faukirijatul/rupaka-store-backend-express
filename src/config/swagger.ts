@@ -908,6 +908,62 @@ export const swaggerSpec = {
         },
       },
     },
+    "/health": {
+      get: {
+        tags: ["System"],
+        summary: "Health check endpoint",
+        description:
+          "Returns service status, database connectivity status, and process uptime. Used for monitoring and load balancers.",
+        security: noAuth,
+        responses: {
+          "200": jsonResponse("Service healthy", {
+            type: "object",
+            properties: {
+              status: { type: "string", example: "healthy" },
+              timestamp: { type: "string", format: "date-time" },
+              database: { type: "string", example: "connected", description: "disconnected | connected | connecting | disconnecting" },
+              uptime: { type: "number", description: "Process uptime in seconds" },
+            },
+          }),
+          "503": errorResponse("Service unhealthy (database disconnected)"),
+        },
+      },
+    },
+    "/order/webhook": {
+      post: {
+        tags: ["Orders"],
+        summary: "Stripe webhook endpoint",
+        description:
+          "Receives Stripe webhook events (raw body, signed via Stripe-Signature header). Handles `checkout.session.completed` by marking the order as Placed with payment: true.",
+        security: noAuth,
+        parameters: [
+          {
+            name: "stripe-signature",
+            in: "header",
+            required: true,
+            schema: { type: "string" },
+            description: "Stripe-Signature header sent by Stripe",
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": { schema: { type: "object" } },
+          },
+        },
+        responses: {
+          "200": jsonResponse("Webhook processed", {
+            type: "object",
+            properties: {
+              success: { type: "boolean", example: true },
+              message: { type: "string" },
+            },
+          }),
+          "400": errorResponse("Invalid signature or malformed event"),
+          "404": errorResponse("Order not found"),
+        },
+      },
+    },
   },
 };
 
