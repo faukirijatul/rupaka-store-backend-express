@@ -34,7 +34,11 @@ const allowedOrigins = (() => {
   if (process.env.NODE_ENV === "production") {
     return [prodOrigin];
   }
-  return process.env.CLIENT_URL?.split(",").map((o) => o.trim()).filter(Boolean) ?? [];
+  const clientUrls =
+    process.env.CLIENT_URL !== undefined
+      ? process.env.CLIENT_URL.split(",").map((o) => o.trim()).filter(Boolean)
+      : [];
+  return clientUrls;
 })();
 
 if (allowedOrigins.length === 0) {
@@ -46,7 +50,9 @@ if (allowedOrigins.length === 0) {
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin) {
+        callback(new Error("Origin header required for CORS"));
+      } else if (allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
         callback(new Error("Not allowed by CORS"));
