@@ -13,6 +13,7 @@ router.post(
   express.raw({ type: "*/*" }),
   orderController.stripeWebhook
 );
+router.get("/", checkAuth, orderController.getAllOrders);
 router.get("/orders", checkAuth, orderController.getUserOrders);
 router.get("/:orderId", checkAuth, orderController.getOrderById);
 router.put("/:orderId", checkAuth, orderController.updateOrderStatus);
