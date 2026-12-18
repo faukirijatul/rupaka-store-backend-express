@@ -29,6 +29,16 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
             .json({ success: false, message: "Unauthorized" });
         }
 
+        if (
+          (decodedToken.tokenVersion ?? 1) !== (user.tokenVersion ?? 1)
+        ) {
+          return res.status(403).json({
+            success: false,
+            message:
+              "Token version mismatch, token is no longer valid. Please login again.",
+          });
+        }
+
         req.user = user;
         next();
         return;

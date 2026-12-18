@@ -19,8 +19,12 @@ const mockedFindById = User.findById as unknown as jest.Mock;
 
 const USER_ID = "64b7f1a2c3d4e5f607182930";
 
-const signAccessToken = (id = USER_ID) =>
-  jwt.sign({ id }, process.env.JWT_SECRET as string, { expiresIn: "5m" });
+const signAccessToken = (id = USER_ID, tokenVersion?: number) =>
+  jwt.sign(
+    { id, ...(tokenVersion !== undefined ? { tokenVersion } : {}) },
+    process.env.JWT_SECRET as string,
+    { expiresIn: "5m" }
+  );
 
 const signRefreshToken = (id = USER_ID) =>
   jwt.sign({ id }, process.env.JWT_REFRESH_TOKEN_SECRET as string, {
@@ -56,6 +60,25 @@ describe("middleware/checkAuth", () => {
     expect(mockedFindById).toHaveBeenCalledWith(USER_ID);
     expect(req.user).toEqual(user);
     expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("responds 403 when the access token tokenVersion does not match the user's current tokenVersion", async () => {
+    const user = { _id: USER_ID, role: "user", tokenVersion: 2 };
+    mockedFindById.mockResolvedValue(user);
+
+    const req = createMockRequest({
+      cookies: { token: signAccessToken(USER_ID, 1) },
+    });
+    const res = createMockResponse();
+    const next = jest.fn();
+
+    await checkAuth(req, res, next);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(getLastJsonBody(res)).toMatchObject({
+      success: false,
+    });
   });
 
   it("responds 403 when the access token is invalid", async () => {
