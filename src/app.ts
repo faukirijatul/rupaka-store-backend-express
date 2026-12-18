@@ -28,11 +28,19 @@ if (process.env.NODE_ENV !== "test") {
   app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 }
 
-const allowedOrigins = (process.env.CLIENT_URL ??
-  (process.env.NODE_ENV === "production" ? "https://rupaka.fauki.com" : ""))
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+const allowedOrigins = (() => {
+  const prodOrigin = "https://rupaka.fauki.com";
+  if (process.env.NODE_ENV === "production") {
+    return [prodOrigin];
+  }
+  return process.env.CLIENT_URL?.split(",").map((o) => o.trim()).filter(Boolean) ?? [];
+})();
+
+if (allowedOrigins.length === 0) {
+  console.warn(
+    "⚠️ WARNING: allowedOrigins is empty. CORS will reject all browser requests."
+  );
+}
 
 app.use(
   cors({
@@ -45,7 +53,6 @@ app.use(
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     credentials: true,
-    // Cache preflight responses for a day to cut repeat OPTIONS round-trips
     maxAge: 86400,
   })
 );
@@ -82,5 +89,15 @@ app.use(`${apiVersion}/users`, userRouter);
 app.use(`${apiVersion}/products`, productRouter);
 app.use(`${apiVersion}/cart`, cartRouter);
 app.use(`${apiVersion}/order`, orderRouter);
+
+// Error handler untuk CORS dan lainnya
+app.use((err: any, _req: any, res: any, _next: any) => {
+  if (err?.message?.includes("CORS")) {
+    res.status(403).json({ success: false, message: err.message });
+    return;
+  }
+  console.error(err);
+  res.status(500).json({ success: false, message: "Internal server error" });
+});
 
 export default app;
