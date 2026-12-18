@@ -112,6 +112,24 @@ export const createOrder: RequestHandler = async (req, res) => {
       });
     }
 
+    // Validate total amount from client against server-side calculation
+    const calculatedSubtotal = isProductAvailable.reduce(
+      (acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0),
+      0
+    );
+    const calculatedTotal =
+      calculatedSubtotal + (body.deliveryFee ?? 0);
+
+    if (Math.abs(calculatedTotal - (body.totalAmount ?? 0)) > 1) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Total amount does not match calculated amount from products",
+        calculatedAmount: calculatedTotal,
+        clientAmount: body.totalAmount,
+      });
+    }
+
     // Update product quantities and sold count
     await Promise.all(
       isProductAvailable.map(async (item) => {
@@ -137,13 +155,13 @@ export const createOrder: RequestHandler = async (req, res) => {
       size: item.size,
     }));
 
-    // Create a new order
+    // Create a new order with server-verified amounts
     const order = new Order({
       user: userId,
       products,
-      amount: body.amount,
-      deliveryFee: body.deliveryFee,
-      totalAmount: body.totalAmount,
+      amount: calculatedSubtotal,
+      deliveryFee: body.deliveryFee ?? 0,
+      totalAmount: calculatedTotal,
       deliveryData: body.deliveryData,
       paymentMethod: body.paymentMethod,
       payment: false,
@@ -205,19 +223,37 @@ export const createStripeOrder: RequestHandler = async (req, res) => {
       });
     }
 
+    // Validate total amount from client against server-side calculation
+    const calculatedSubtotal = isProductAvailable.reduce(
+      (acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0),
+      0
+    );
+    const calculatedTotal =
+      calculatedSubtotal + (body.deliveryFee ?? 0);
+
+    if (Math.abs(calculatedTotal - (body.totalAmount ?? 0)) > 1) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Total amount does not match calculated amount from products",
+        calculatedAmount: calculatedTotal,
+        clientAmount: body.totalAmount,
+      });
+    }
+
     const products = body.products.map((item) => ({
       product: new mongoose.Types.ObjectId(item.product),
       quantity: item.quantity,
       size: item.size,
     }));
 
-    // Create a new order
+    // Create a new order with server-verified amounts
     const order = new Order({
       user: userId,
       products,
-      amount: body.amount,
-      deliveryFee: body.deliveryFee,
-      totalAmount: body.totalAmount,
+      amount: calculatedSubtotal,
+      deliveryFee: body.deliveryFee ?? 0,
+      totalAmount: calculatedTotal,
       deliveryData: body.deliveryData,
       paymentMethod: body.paymentMethod,
       payment: false,
