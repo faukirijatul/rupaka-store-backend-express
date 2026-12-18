@@ -5,7 +5,7 @@ import morgan from "morgan";
 import cookieParser from "cookie-parser";
 import swaggerUi from "swagger-ui-express";
 
-import connectDb from "./config/mongodb.js";
+import { connectDb } from "./config/mongodb.js";
 import { swaggerSpec } from "./config/swagger.js";
 import userRouter from "./routes/user.route.js";
 import productRouter from "./routes/product.route.js";
