@@ -1,6 +1,6 @@
-import { v2 as cloudinary } from "cloudinary";
-import type { UploadApiResponse, DeleteApiResponse } from "cloudinary";
-import "dotenv/config";
+import { v2 as cloudinary } from 'cloudinary';
+import type { UploadApiResponse, DeleteApiResponse } from 'cloudinary';
+import 'dotenv/config';
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -10,8 +10,8 @@ cloudinary.config({
 });
 
 export const uploadImage = async (file: Express.Multer.File, folder: string): Promise<UploadApiResponse> => {
-  const base64 = file.buffer.toString("base64");
-  const format = file.mimetype.split("/")[1];
+  const base64 = file.buffer.toString('base64');
+  const format = file.mimetype.split('/')[1];
 
   return await cloudinary.uploader.upload(`data:image/${format};base64,${base64}`, {
     folder,
@@ -19,11 +19,11 @@ export const uploadImage = async (file: Express.Multer.File, folder: string): Pr
       {
         width: 500,
         height: 500,
-        crop: "pad",
-        background: "white",
+        crop: 'pad',
+        background: 'white',
       },
-      { quality: "auto" },
-      { fetch_format: "auto" },
+      { quality: 'auto' },
+      { fetch_format: 'auto' },
     ],
   });
 };

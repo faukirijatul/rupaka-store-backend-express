@@ -1,6 +1,6 @@
-import type { Types } from "mongoose";
+import type { Types } from 'mongoose';
 
-export type Role = "user" | "admin";
+export type Role = 'user' | 'admin';
 
 export interface IUser {
   name: string;
@@ -59,9 +59,9 @@ export interface IDeliveryData {
   country?: string;
 }
 
-export type OrderStatus = "Unpaid" | "Placed" | "Processing" | "Shipped" | "Delivered" | "Cancelled" | "Returned";
+export type OrderStatus = 'Unpaid' | 'Placed' | 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled' | 'Returned';
 
-export type PaymentMethod = "cod" | "online";
+export type PaymentMethod = 'cod' | 'online';
 
 export interface IOrderProduct {
   product: Types.ObjectId;

@@ -1,11 +1,11 @@
-import type { UploadApiResponse } from "cloudinary";
+import type { UploadApiResponse } from 'cloudinary';
 
-import Product from "../models/product.model.js";
-import { uploadImage, deleteImage } from "../config/cloudinary.js";
-import type { IProduct, IProductImage, IProductSize } from "../types/index.js";
+import Product from '../models/product.model.js';
+import { uploadImage, deleteImage } from '../config/cloudinary.js';
+import type { IProduct, IProductImage, IProductSize } from '../types/index.js';
 
 const MAX_LIMIT = 100;
-const PRODUCT_IMAGE_FOLDER = "rupaka/products";
+const PRODUCT_IMAGE_FOLDER = 'rupaka/products';
 
 interface AddProductInput {
   name: string;
@@ -17,7 +17,7 @@ interface AddProductInput {
 }
 
 export const addProductService = async (body: AddProductInput, files: Express.Multer.File[]) => {
-  if (files.length === 0) throw { status: 400, message: "Image is required" };
+  if (files.length === 0) throw { status: 400, message: 'Image is required' };
 
   let uploadedImages: UploadApiResponse[] = [];
   try {
@@ -38,11 +38,11 @@ export const addProductService = async (body: AddProductInput, files: Express.Mu
 };
 
 export const getAllProductsService = async (query: Record<string, unknown>) => {
-  const search = (query.search as string) || "";
+  const search = (query.search as string) || '';
   const category = query.category;
   const subCategory = query.subCategory;
-  const sortBy = (query.sortBy as string) || "createdAt";
-  const sortOrder = (query.sortOrder as string) || "desc";
+  const sortBy = (query.sortBy as string) || 'createdAt';
+  const sortOrder = (query.sortOrder as string) || 'desc';
   const page = Math.max(1, parseInt(query.page as string, 10));
   const limit = Math.min(Math.max(1, parseInt(query.limit as string, 10)), MAX_LIMIT);
   const skip = (page - 1) * limit;
@@ -50,15 +50,15 @@ export const getAllProductsService = async (query: Record<string, unknown>) => {
   const filter: Record<string, unknown> = {};
 
   if (search) {
-    filter.$or = [{ name: { $regex: search, $options: "i" } }, { description: { $regex: search, $options: "i" } }];
+    filter.$or = [{ name: { $regex: search, $options: 'i' } }, { description: { $regex: search, $options: 'i' } }];
   }
   if (category) filter.category = Array.isArray(category) ? { $in: category } : category;
   if (subCategory) filter.subCategory = Array.isArray(subCategory) ? { $in: subCategory } : subCategory;
 
-  const validSortFields = ["price", "sold", "createdAt"];
-  const sanitizedSortBy = validSortFields.includes(sortBy) ? sortBy : "createdAt";
+  const validSortFields = ['price', 'sold', 'createdAt'];
+  const sanitizedSortBy = validSortFields.includes(sortBy) ? sortBy : 'createdAt';
   const sort: Record<string, 1 | -1> = {
-    [sanitizedSortBy]: sortOrder === "asc" ? 1 : -1,
+    [sanitizedSortBy]: sortOrder === 'asc' ? 1 : -1,
   };
 
   const products = await Product.find(filter)
@@ -80,7 +80,7 @@ export const getAllProductsService = async (query: Record<string, unknown>) => {
 
   return {
     success: true,
-    message: "Get all products successful",
+    message: 'Get all products successful',
     products,
     pagination: { currentPage: page, totalPages, totalProducts, limit },
   };
@@ -88,7 +88,7 @@ export const getAllProductsService = async (query: Record<string, unknown>) => {
 
 export const getProductByIdService = async (id: string) => {
   const product = await Product.findById(id);
-  if (!product) throw { status: 404, message: "Product not found" };
+  if (!product) throw { status: 404, message: 'Product not found' };
 
   const transformedProduct = {
     _id: product._id,
@@ -121,7 +121,7 @@ interface UpdateProductInput {
 
 export const updateProductService = async (id: string, body: UpdateProductInput, files: Express.Multer.File[]) => {
   const product = await Product.findById(id);
-  if (!product) throw { status: 404, message: "Product not found" };
+  if (!product) throw { status: 404, message: 'Product not found' };
 
   const newImageUploads = await Promise.all(files.map((file) => uploadImage(file, PRODUCT_IMAGE_FOLDER)));
   const newImages = newImageUploads.map((upload) => ({
@@ -173,7 +173,7 @@ export const updateProductService = async (id: string, body: UpdateProductInput,
 
 export const deleteProductService = async (id: string) => {
   const product = await Product.findById(id);
-  if (!product) throw { status: 404, message: "Product not found" };
+  if (!product) throw { status: 404, message: 'Product not found' };
 
   await Promise.all(product.image.map((image) => deleteImage(image.public_id)));
   await product.deleteOne();

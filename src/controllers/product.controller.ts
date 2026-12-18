@@ -1,6 +1,6 @@
-import type { RequestHandler } from "express";
+import type { RequestHandler } from 'express';
 
-import * as productSvc from "../services/product.services.js";
+import * as productSvc from '../services/product.services.js';
 
 export const addProduct: RequestHandler = async (req, res) => {
   try {
@@ -19,16 +19,16 @@ export const addProduct: RequestHandler = async (req, res) => {
       files
     );
 
-    return res.status(201).json({ success: true, message: "Product added", product });
+    return res.status(201).json({ success: true, message: 'Product added', product });
   } catch (error: unknown) {
     const err = error as Record<string, unknown>;
-    if (typeof err.status === "number") {
+    if (typeof err.status === 'number') {
       return res.status(err.status).json({ success: false, message: err.message as string });
     }
     console.error(error);
     return res.status(500).json({
       success: false,
-      message: "Add Product Failed",
+      message: 'Add Product Failed',
       error: (error as Error).message,
     });
   }
@@ -42,7 +42,7 @@ export const getAllProducts: RequestHandler = async (req, res) => {
     console.error(error);
     return res.status(500).json({
       success: false,
-      message: "Failed to get all products",
+      message: 'Failed to get all products',
       error: (error as Error).message,
     });
   }
@@ -51,16 +51,16 @@ export const getAllProducts: RequestHandler = async (req, res) => {
 export const getProductById: RequestHandler = async (req, res) => {
   try {
     const product = await productSvc.getProductByIdService(req.params.id);
-    return res.status(200).json({ success: true, message: "Product found", product });
+    return res.status(200).json({ success: true, message: 'Product found', product });
   } catch (error: unknown) {
     const err = error as Record<string, unknown>;
-    if (typeof err.status === "number") {
+    if (typeof err.status === 'number') {
       return res.status(err.status).json({ success: false, message: err.message as string });
     }
     console.error(error);
     return res.status(500).json({
       success: false,
-      message: "Server Error",
+      message: 'Server Error',
       error: (error as Error).message,
     });
   }
@@ -88,18 +88,18 @@ export const updateProduct: RequestHandler = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "Product updated",
+      message: 'Product updated',
       product: transformedProduct,
     });
   } catch (error: unknown) {
     const err = error as Record<string, unknown>;
-    if (typeof err.status === "number") {
+    if (typeof err.status === 'number') {
       return res.status(err.status).json({ success: false, message: err.message as string });
     }
     console.error(error);
     return res.status(500).json({
       success: false,
-      message: "Update Product Failed",
+      message: 'Update Product Failed',
       error: (error as Error).message,
     });
   }
@@ -108,16 +108,16 @@ export const updateProduct: RequestHandler = async (req, res) => {
 export const deleteProduct: RequestHandler = async (req, res) => {
   try {
     const product = await productSvc.deleteProductService(req.params.id);
-    return res.status(200).json({ success: true, message: "Product deleted", product });
+    return res.status(200).json({ success: true, message: 'Product deleted', product });
   } catch (error: unknown) {
     const err = error as Record<string, unknown>;
-    if (typeof err.status === "number") {
+    if (typeof err.status === 'number') {
       return res.status(err.status).json({ success: false, message: err.message as string });
     }
     console.error(error);
     return res.status(500).json({
       success: false,
-      message: "Delete Product Failed",
+      message: 'Delete Product Failed',
       error: (error as Error).message,
     });
   }

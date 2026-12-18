@@ -1,5 +1,5 @@
-import type { HydratedDocument } from "mongoose";
-import type { IUser } from "./index.js";
+import type { HydratedDocument } from 'mongoose';
+import type { IUser } from './index.js';
 
 declare global {
   namespace Express {

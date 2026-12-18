@@ -1,6 +1,6 @@
-import mongoose, { Schema } from "mongoose";
+import mongoose, { Schema } from 'mongoose';
 
-import type { IProduct, IProductImage, IProductSize } from "../types/index.js";
+import type { IProduct, IProductImage, IProductSize } from '../types/index.js';
 
 const imageSchema = new Schema<IProductImage>(
   {
@@ -35,6 +35,6 @@ const productSchema = new Schema<IProduct>(
   { timestamps: true }
 );
 
-const Product = mongoose.model<IProduct>("Product", productSchema);
+const Product = mongoose.model<IProduct>('Product', productSchema);
 
 export default Product;

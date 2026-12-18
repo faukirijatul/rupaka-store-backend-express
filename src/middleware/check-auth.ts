@@ -1,8 +1,8 @@
-import type { RequestHandler } from "express";
-import jwt from "jsonwebtoken";
+import type { RequestHandler } from 'express';
+import jwt from 'jsonwebtoken';
 
-import User from "../models/user.model.js";
-import { createToken } from "../utils/jwt.js";
+import User from '../models/user.model.js';
+import { createToken } from '../utils/jwt.js';
 
 export const checkAuth: RequestHandler = async (req, res, next) => {
   try {
@@ -10,7 +10,7 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
     const refreshToken = req.cookies?.refreshToken as string | undefined;
 
     if (!token && !refreshToken) {
-      return res.status(401).json({ success: false, message: "Unauthorized" });
+      return res.status(401).json({ success: false, message: 'Unauthorized' });
     }
 
     if (token) {
@@ -19,13 +19,13 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
 
         const user = await User.findById(decodedToken.id);
         if (!user) {
-          return res.status(401).json({ success: false, message: "Unauthorized" });
+          return res.status(401).json({ success: false, message: 'Unauthorized' });
         }
 
         if ((decodedToken.tokenVersion ?? 1) !== (user.tokenVersion ?? 1)) {
           return res.status(403).json({
             success: false,
-            message: "Token version mismatch, token is no longer valid. Please login again.",
+            message: 'Token version mismatch, token is no longer valid. Please login again.',
           });
         }
 
@@ -35,7 +35,7 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
       } catch (error) {
         return res.status(403).json({
           success: false,
-          message: "Invalid token",
+          message: 'Invalid token',
           error: (error as Error).message,
         });
       }
@@ -47,13 +47,13 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
 
         const user = await User.findById(decodedToken.id);
         if (!user) {
-          return res.status(401).json({ success: false, message: "Unauthorized" });
+          return res.status(401).json({ success: false, message: 'Unauthorized' });
         }
 
         if ((decodedToken.tokenVersion ?? 1) !== (user.tokenVersion ?? 1)) {
           return res.status(403).json({
             success: false,
-            message: "Token version mismatch, token is no longer valid. Please login again.",
+            message: 'Token version mismatch, token is no longer valid. Please login again.',
           });
         }
 
@@ -68,7 +68,7 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
       } catch (error) {
         return res.status(403).json({
           success: false,
-          message: "Invalid token",
+          message: 'Invalid token',
           error: (error as Error).message,
         });
       }
@@ -77,7 +77,7 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
     console.log(error);
     return res.status(401).json({
       success: false,
-      message: "Server Error",
+      message: 'Server Error',
       error: (error as Error).message,
     });
   }

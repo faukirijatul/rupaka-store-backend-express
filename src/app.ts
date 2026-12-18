@@ -1,42 +1,42 @@
-import express from "express";
-import "dotenv/config";
-import cors from "cors";
-import morgan from "morgan";
-import cookieParser from "cookie-parser";
-import swaggerUi from "swagger-ui-express";
+import express from 'express';
+import 'dotenv/config';
+import cors from 'cors';
+import morgan from 'morgan';
+import cookieParser from 'cookie-parser';
+import swaggerUi from 'swagger-ui-express';
 
-import { connectDb } from "./config/mongodb.js";
-import { swaggerSpec } from "./config/swagger.js";
-import userRouter from "./routes/user.route.js";
-import productRouter from "./routes/product.route.js";
-import cartRouter from "./routes/cart.route.js";
-import orderRouter from "./routes/order.route.js";
-import healthRouter from "./routes/health.route.js";
+import { connectDb } from './config/mongodb.js';
+import { swaggerSpec } from './config/swagger.js';
+import userRouter from './routes/user.route.js';
+import productRouter from './routes/product.route.js';
+import cartRouter from './routes/cart.route.js';
+import orderRouter from './routes/order.route.js';
+import healthRouter from './routes/health.route.js';
 
 const app = express();
 
-const apiVersion = "/api/v1";
+const apiVersion = '/api/v1';
 
-app.disable("x-powered-by");
+app.disable('x-powered-by');
 
 connectDb();
 
-app.use(express.json({ limit: "1mb", type: (req: any) => !req.path.includes("webhook") }));
+app.use(express.json({ limit: '1mb', type: (req: any) => !req.path.includes('webhook') }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-if (process.env.NODE_ENV !== "test") {
-  app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
+if (process.env.NODE_ENV !== 'test') {
+  app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 }
 
 const allowedOrigins = (() => {
-  const prodOrigin = "https://rupaka.fauki.com";
-  if (process.env.NODE_ENV === "production") {
+  const prodOrigin = 'https://rupaka.fauki.com';
+  if (process.env.NODE_ENV === 'production') {
     return [prodOrigin];
   }
   const clientUrls =
     process.env.CLIENT_URL !== undefined
-      ? process.env.CLIENT_URL.split(",")
+      ? process.env.CLIENT_URL.split(',')
           .map((o) => o.trim())
           .filter(Boolean)
       : [];
@@ -44,21 +44,21 @@ const allowedOrigins = (() => {
 })();
 
 if (allowedOrigins.length === 0) {
-  console.warn("⚠️ WARNING: allowedOrigins is empty. CORS will reject all browser requests.");
+  console.warn('⚠️ WARNING: allowedOrigins is empty. CORS will reject all browser requests.');
 }
 
 app.use(
   cors({
     origin: (origin, callback) => {
       if (!origin) {
-        callback(new Error("Origin header required for CORS"));
+        callback(new Error('Origin header required for CORS'));
       } else if (allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(new Error("Not allowed by CORS"));
+        callback(new Error('Not allowed by CORS'));
       }
     },
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     credentials: true,
     maxAge: 86400,
   })
@@ -67,17 +67,17 @@ app.use(
 // Catalogue reads are public and identical for every visitor, so browsers and
 // the CDN can reuse them briefly without ever serving stale data for long.
 app.use((req, res, next) => {
-  if (req.method === "GET" && req.path.startsWith(`${apiVersion}/products`)) {
-    res.setHeader("Cache-Control", "public, max-age=0, s-maxage=60, stale-while-revalidate=300");
+  if (req.method === 'GET' && req.path.startsWith(`${apiVersion}/products`)) {
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
   }
   next();
 });
 
-app.get("/", (req, res) => {
+app.get('/', (req, res) => {
   res.json({
     success: true,
-    service: "Rupaka API",
-    version: "1.0.0",
+    service: 'Rupaka API',
+    version: '1.0.0',
     endpoints: [
       `${apiVersion}/products`,
       `${apiVersion}/auth`,
@@ -89,7 +89,7 @@ app.get("/", (req, res) => {
   });
 });
 
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 app.use(apiVersion, userRouter);
 app.use(`${apiVersion}/products`, productRouter);
@@ -99,12 +99,12 @@ app.use(`${apiVersion}/health`, healthRouter);
 
 // Error handler for CORS and other middleware errors
 app.use((err: any, _req: any, res: any, _next: any) => {
-  if (err?.message?.includes("CORS")) {
+  if (err?.message?.includes('CORS')) {
     res.status(403).json({ success: false, message: err.message });
     return;
   }
   console.error(err);
-  res.status(500).json({ success: false, message: "Internal server error" });
+  res.status(500).json({ success: false, message: 'Internal server error' });
 });
 
 export default app;

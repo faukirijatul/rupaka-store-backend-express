@@ -1,12 +1,12 @@
-import mongoose, { Schema } from "mongoose";
+import mongoose, { Schema } from 'mongoose';
 
-import type { ICart, ICartProduct } from "../types/index.js";
+import type { ICart, ICartProduct } from '../types/index.js';
 
 const cartProductSchema = new Schema<ICartProduct>(
   {
     product: {
       type: Schema.Types.ObjectId,
-      ref: "Product",
+      ref: 'Product',
       required: true,
     },
     quantity: { type: Number, required: true, default: 1 },
@@ -19,7 +19,7 @@ const cartSchema = new Schema<ICart>(
   {
     user: {
       type: Schema.Types.ObjectId,
-      ref: "User",
+      ref: 'User',
       required: true,
     },
     products: { type: [cartProductSchema], default: [] },
@@ -27,6 +27,6 @@ const cartSchema = new Schema<ICart>(
   { timestamps: true }
 );
 
-const Cart = mongoose.model<ICart>("Cart", cartSchema);
+const Cart = mongoose.model<ICart>('Cart', cartSchema);
 
 export default Cart;

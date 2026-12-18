@@ -1,22 +1,22 @@
-import mongoose, { Schema } from "mongoose";
+import mongoose, { Schema } from 'mongoose';
 
-import type { IDeliveryData, IOrder, IOrderProduct, OrderStatus } from "../types/index.js";
+import type { IDeliveryData, IOrder, IOrderProduct, OrderStatus } from '../types/index.js';
 
 const ORDER_STATUSES: OrderStatus[] = [
-  "Unpaid",
-  "Placed",
-  "Processing",
-  "Shipped",
-  "Delivered",
-  "Cancelled",
-  "Returned",
+  'Unpaid',
+  'Placed',
+  'Processing',
+  'Shipped',
+  'Delivered',
+  'Cancelled',
+  'Returned',
 ];
 
 const orderProductSchema = new Schema<IOrderProduct>(
   {
     product: {
       type: Schema.Types.ObjectId,
-      ref: "Product",
+      ref: 'Product',
       required: true,
     },
     quantity: { type: Number, required: true },
@@ -43,7 +43,7 @@ const orderSchema = new Schema<IOrder>(
   {
     user: {
       type: Schema.Types.ObjectId,
-      ref: "User",
+      ref: 'User',
       required: true,
     },
     products: { type: [orderProductSchema], required: true },
@@ -54,12 +54,12 @@ const orderSchema = new Schema<IOrder>(
       type: String,
       enum: ORDER_STATUSES,
       required: true,
-      default: "Placed",
+      default: 'Placed',
     },
     deliveryData: { type: deliveryDataSchema, required: true },
     paymentMethod: {
       type: String,
-      enum: ["cod", "online"],
+      enum: ['cod', 'online'],
       required: true,
     },
     payment: { type: Boolean, default: false },
@@ -67,6 +67,6 @@ const orderSchema = new Schema<IOrder>(
   { timestamps: true }
 );
 
-const Order = mongoose.model<IOrder>("Order", orderSchema);
+const Order = mongoose.model<IOrder>('Order', orderSchema);
 
 export default Order;

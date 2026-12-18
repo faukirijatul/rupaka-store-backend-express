@@ -1,12 +1,12 @@
-import type { RequestHandler } from "express";
+import type { RequestHandler } from 'express';
 
-import * as cartSvc from "../services/cart.services.js";
+import * as cartSvc from '../services/cart.services.js';
 
 export const createCartItem: RequestHandler = async (req, res, next) => {
   const { action } = req.body as { action?: string };
 
-  if (action === "bulk-add") return bulkAddToCart(req, res, next);
-  if (action === "add" || action === undefined) return addToCart(req, res, next);
+  if (action === 'bulk-add') return bulkAddToCart(req, res, next);
+  if (action === 'add' || action === undefined) return addToCart(req, res, next);
 
   return res.status(400).json({
     success: false,
@@ -26,13 +26,13 @@ export const addToCart: RequestHandler = async (req, res) => {
     return res.status(200).json(result);
   } catch (error: unknown) {
     const err = error as Record<string, unknown>;
-    if (typeof err.status === "number") {
+    if (typeof err.status === 'number') {
       return res.status(err.status).json({ success: false, message: err.message as string });
     }
     console.error(error);
     return res.status(500).json({
       success: false,
-      message: "Failed add to cart",
+      message: 'Failed add to cart',
       error: (error as Error).message,
     });
   }
@@ -48,13 +48,13 @@ export const bulkAddToCart: RequestHandler = async (req, res) => {
     return res.status(200).json(result);
   } catch (error: unknown) {
     const err = error as Record<string, unknown>;
-    if (typeof err.status === "number") {
+    if (typeof err.status === 'number') {
       return res.status(err.status).json({ success: false, message: err.message as string });
     }
     console.error(error);
     return res.status(500).json({
       success: false,
-      message: "Failed to add products to cart",
+      message: 'Failed to add products to cart',
       error: (error as Error).message,
     });
   }
@@ -69,7 +69,7 @@ export const getCart: RequestHandler = async (req, res) => {
     console.error(error);
     return res.status(500).json({
       success: false,
-      message: "Get Cart Failed",
+      message: 'Get Cart Failed',
       error: (error as Error).message,
     });
   }
@@ -85,7 +85,7 @@ export const updateCartItem: RequestHandler = async (req, res) => {
       quantity: number;
     };
 
-    if (action !== "update" && action !== undefined) {
+    if (action !== 'update' && action !== undefined) {
       return res.status(400).json({ success: false, message: "Invalid cart action. Use 'update'" });
     }
 
@@ -93,13 +93,13 @@ export const updateCartItem: RequestHandler = async (req, res) => {
     return res.status(200).json(result);
   } catch (error: unknown) {
     const err = error as Record<string, unknown>;
-    if (typeof err.status === "number") {
+    if (typeof err.status === 'number') {
       return res.status(err.status).json({ success: false, message: err.message as string });
     }
     console.error(error);
     return res.status(500).json({
       success: false,
-      message: "Failed to update cart",
+      message: 'Failed to update cart',
       error: (error as Error).message,
     });
   }
@@ -113,13 +113,13 @@ export const removeFromCart: RequestHandler = async (req, res) => {
     return res.status(200).json(result);
   } catch (error: unknown) {
     const err = error as Record<string, unknown>;
-    if (typeof err.status === "number") {
+    if (typeof err.status === 'number') {
       return res.status(err.status).json({ success: false, message: err.message as string });
     }
     console.error(error);
     return res.status(500).json({
       success: false,
-      message: "Failed to remove from cart",
+      message: 'Failed to remove from cart',
       error: (error as Error).message,
     });
   }
