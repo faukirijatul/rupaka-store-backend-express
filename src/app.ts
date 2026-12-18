@@ -43,15 +43,11 @@ const allowedOrigins = (() => {
   return clientUrls;
 })();
 
-if (allowedOrigins.length === 0) {
-  console.warn('⚠️ WARNING: allowedOrigins is empty. CORS will reject all browser requests.');
-}
-
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin) {
-        callback(new Error('Origin header required for CORS'));
+      if (!origin || process.env.NODE_ENV !== 'production') {
+        callback(null, true);
       } else if (allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
