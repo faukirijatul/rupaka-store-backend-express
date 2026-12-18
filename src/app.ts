@@ -11,6 +11,7 @@ import userRouter from "./routes/user.route.js";
 import productRouter from "./routes/product.route.js";
 import cartRouter from "./routes/cart.route.js";
 import orderRouter from "./routes/order.route.js";
+import healthRouter from "./routes/health.route.js";
 
 const app = express();
 
@@ -89,6 +90,7 @@ app.use(`${apiVersion}/users`, userRouter);
 app.use(`${apiVersion}/products`, productRouter);
 app.use(`${apiVersion}/cart`, cartRouter);
 app.use(`${apiVersion}/order`, orderRouter);
+app.use(`${apiVersion}/health`, healthRouter);
 
 // Error handler for CORS and other middleware errors
 app.use((err: any, _req: any, res: any, _next: any) => {
