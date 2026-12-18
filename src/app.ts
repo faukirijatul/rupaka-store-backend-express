@@ -90,7 +90,7 @@ app.use(`${apiVersion}/products`, productRouter);
 app.use(`${apiVersion}/cart`, cartRouter);
 app.use(`${apiVersion}/order`, orderRouter);
 
-// Error handler untuk CORS dan lainnya
+// Error handler for CORS and other middleware errors
 app.use((err: any, _req: any, res: any, _next: any) => {
   if (err?.message?.includes("CORS")) {
     res.status(403).json({ success: false, message: err.message });
