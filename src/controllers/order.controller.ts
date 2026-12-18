@@ -340,6 +340,17 @@ export const stripeVerify: RequestHandler = async (req, res) => {
       });
     }
 
+    // Validate amount: Stripe amount_total is in cents, our order.totalAmount is in IDR base units
+    const stripeAmountTotal = (session.amount_total ?? 0) / 100;
+    if (Math.abs(stripeAmountTotal - order.totalAmount) > 1) {
+      return res.status(400).json({
+        success: false,
+        message: "Payment amount does not match order total",
+        stripeAmount: stripeAmountTotal,
+        orderAmount: order.totalAmount,
+      });
+    }
+
     const updatedOrder = await Order.findByIdAndUpdate(
       orderId,
       { status: "Placed", payment: true },
