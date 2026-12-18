@@ -77,9 +77,11 @@ app.get("/", (req, res) => {
     version: "1.0.0",
     endpoints: [
       `${apiVersion}/products`,
-      `${apiVersion}/users`,
+      `${apiVersion}/auth`,
+      `${apiVersion}/users/me`,
       `${apiVersion}/cart`,
-      `${apiVersion}/order`,
+      `${apiVersion}/orders`,
+      `${apiVersion}/webhook`,
     ],
   });
 });
@@ -89,7 +91,7 @@ app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use(apiVersion, userRouter);
 app.use(`${apiVersion}/products`, productRouter);
 app.use(`${apiVersion}/cart`, cartRouter);
-app.use(`${apiVersion}/order`, orderRouter);
+app.use(apiVersion, orderRouter);
 app.use(`${apiVersion}/health`, healthRouter);
 
 // Error handler for CORS and other middleware errors

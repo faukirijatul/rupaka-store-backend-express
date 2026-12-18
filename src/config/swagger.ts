@@ -673,7 +673,42 @@ export const swaggerSpec = {
         },
       },
     },
-    "/order/orders": {
+    "/__REMOVE_ORDER__/": {
+      get: {
+        tags: ["Orders"],
+        summary: "List all orders (admin)",
+        description:
+          "Paginated and filterable list of all orders. Supports query params: page, limit, status, paymentMethod, payment, userId, sortBy, sortOrder.",
+        security: authRefs,
+        parameters: [
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1 }, description: "Page number (default 1)" },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 }, description: "Items per page (default 10, max 100)" },
+          { name: "status", in: "query", schema: { type: "string" }, description: "Filter by status (Unpaid, Placed, Processing, Shipped, Delivered, Cancelled, Returned)" },
+          { name: "paymentMethod", in: "query", schema: { type: "string" }, description: "Filter by paymentMethod (cod or online)" },
+          { name: "payment", in: "query", schema: { type: "string" }, description: "Filter by payment status (true or false)" },
+          { name: "userId", in: "query", schema: { type: "string" }, description: "Filter by user ID" },
+          { name: "sortBy", in: "query", schema: { type: "string" }, description: "Field to sort by (default createdAt)" },
+          { name: "sortOrder", in: "query", schema: { type: "string", enum: ["asc", "desc"] }, description: "Sort direction (default desc)" },
+        ],
+        responses: {
+          "200": jsonResponse("All orders (paginated)", {
+            type: "object",
+            properties: {
+              success: { type: "boolean" },
+              total: { type: "integer" },
+              page: { type: "integer" },
+              pages: { type: "integer" },
+              limit: { type: "integer" },
+              count: { type: "integer" },
+              orders: { type: "array", items: { $ref: "#/components/schemas/Order" } },
+            },
+          }),
+          "401": errorResponse("Unauthorized"),
+          "500": errorResponse("Failed to retrieve orders"),
+        },
+      },
+    },
+    "/orders": {
       get: {
         tags: ["Orders"],
         summary: "List the current user's orders",
@@ -719,7 +754,42 @@ export const swaggerSpec = {
         },
       },
     },
-    "/order/verify-stripe": {
+    "/orders/all": {
+      get: {
+        tags: ["Orders"],
+        summary: "List all orders (admin)",
+        description:
+          "Paginated and filterable list of all orders. Supports query params: page, limit, status, paymentMethod, payment, userId, sortBy, sortOrder.",
+        security: authRefs,
+        parameters: [
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1 }, description: "Page number (default 1)" },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 }, description: "Items per page (default 10, max 100)" },
+          { name: "status", in: "query", schema: { type: "string" }, description: "Filter by status (Unpaid, Placed, Processing, Shipped, Delivered, Cancelled, Returned)" },
+          { name: "paymentMethod", in: "query", schema: { type: "string" }, description: "Filter by paymentMethod (cod or online)" },
+          { name: "payment", in: "query", schema: { type: "string" }, description: "Filter by payment status (true or false)" },
+          { name: "userId", in: "query", schema: { type: "string" }, description: "Filter by user ID" },
+          { name: "sortBy", in: "query", schema: { type: "string" }, description: "Field to sort by (default createdAt)" },
+          { name: "sortOrder", in: "query", schema: { type: "string", enum: ["asc", "desc"] }, description: "Sort direction (default desc)" },
+        ],
+        responses: {
+          "200": jsonResponse("All orders (paginated)", {
+            type: "object",
+            properties: {
+              success: { type: "boolean" },
+              total: { type: "integer" },
+              page: { type: "integer" },
+              pages: { type: "integer" },
+              limit: { type: "integer" },
+              count: { type: "integer" },
+              orders: { type: "array", items: { $ref: "#/components/schemas/Order" } },
+            },
+          }),
+          "401": errorResponse("Unauthorized"),
+          "500": errorResponse("Failed to retrieve orders"),
+        },
+      },
+    },
+    "/orders/verify-stripe": {
       post: {
         tags: ["Orders"],
         summary: "Confirm a Stripe payment",
@@ -757,7 +827,7 @@ export const swaggerSpec = {
         },
       },
     },
-    "/order/{orderId}": {
+    "/orders/{orderId}": {
       parameters: [{ name: "orderId", in: "path", required: true, schema: { type: "string" } }],
       get: {
         tags: ["Orders"],
@@ -829,7 +899,7 @@ export const swaggerSpec = {
         },
       },
     },
-    "/order/webhook": {
+    "/webhook": {
       post: {
         tags: ["Orders"],
         summary: "Stripe webhook endpoint",
