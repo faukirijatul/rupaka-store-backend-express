@@ -87,7 +87,7 @@ describe("middleware/checkAuth", () => {
   });
 
   it("refreshes the access token when only a refresh token is provided", async () => {
-    const user = { _id: USER_ID, role: "user" };
+    const user = { _id: USER_ID, role: "user", save: jest.fn().mockResolvedValue(undefined) };
     mockedFindById.mockResolvedValue(user);
 
     const req = createMockRequest({

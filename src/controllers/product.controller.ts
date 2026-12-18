@@ -2,6 +2,8 @@ import type { RequestHandler } from "express";
 import type { FilterQuery } from "mongoose";
 import type { UploadApiResponse } from "cloudinary";
 
+const MAX_LIMIT = 100;
+
 import Product from "../models/product.model.js";
 import { uploadImage, deleteImage } from "../config/cloudinary.js";
 import type { IProduct, IProductImage, IProductSize } from "../types/index.js";
@@ -134,7 +136,7 @@ export const getAllProducts: RequestHandler = async (req, res) => {
     };
 
     const pageNumber = Math.max(1, parseInt(page, 10));
-    const limitNumber = Math.max(1, parseInt(limit, 10));
+    const limitNumber = Math.min(Math.max(1, parseInt(limit, 10)), MAX_LIMIT);
     const skip = (pageNumber - 1) * limitNumber;
 
     const products = await Product.find(query)

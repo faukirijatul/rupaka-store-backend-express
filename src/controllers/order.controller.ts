@@ -3,6 +3,8 @@ import type { FilterQuery } from "mongoose";
 import mongoose from "mongoose";
 import "dotenv/config";
 
+const MAX_LIMIT = 100;
+
 import Stripe from "stripe";
 
 import Order from "../models/order.model.js";
@@ -470,8 +472,8 @@ export const getUserOrders: RequestHandler = async (req, res) => {
 export const getAllOrders: RequestHandler = async (req, res) => {
   try {
     // pagination parameters
-    const page = parseInt(req.query.page as string, 10) || 1;
-    const limit = parseInt(req.query.limit as string, 10) || 10;
+    const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
+    const limit = Math.min(Math.max(1, parseInt(req.query.limit as string, 10) || 10), MAX_LIMIT);
     const skip = (page - 1) * limit;
 
     // filter parameters

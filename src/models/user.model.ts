@@ -12,6 +12,7 @@ const userSchema = new Schema<IUser>(
       enum: ["user", "admin"],
       default: "user",
     },
+    tokenVersion: { type: Number, default: 1 },
   },
   { timestamps: true }
 );

@@ -2,8 +2,7 @@ import request from "supertest";
 
 jest.mock("dotenv/config", () => ({}));
 jest.mock("../src/config/mongodb.js", () => ({
-  __esModule: true,
-  default: jest.fn(),
+  connectDb: jest.fn(),
 }));
 
 describe("CORS configuration", () => {

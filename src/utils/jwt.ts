@@ -17,14 +17,15 @@ export const createToken = (
   user: HydratedDocument<IUser>,
   res: Response
 ): void => {
+  const tokenVersion = user.tokenVersion ?? 1;
   const token = jwt.sign(
-    { id: user._id.toString() },
+    { id: user._id.toString(), tokenVersion },
     process.env.JWT_SECRET as string,
     { expiresIn: "5m" }
   );
 
   const refreshToken = jwt.sign(
-    { id: user._id.toString() },
+    { id: user._id.toString(), tokenVersion },
     process.env.JWT_REFRESH_TOKEN_SECRET as string,
     { expiresIn: "30d" }
   );

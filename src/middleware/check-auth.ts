@@ -55,8 +55,12 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
             .json({ success: false, message: "Unauthorized" });
         }
 
-        req.user = user;
+        user.tokenVersion = (user.tokenVersion ?? 1) + 1;
+        await user.save();
+
         createToken(user, res);
+
+        req.user = user;
         next();
         return;
       } catch (error) {
