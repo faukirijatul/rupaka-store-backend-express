@@ -252,6 +252,9 @@ export const updateProduct: RequestHandler = async (req, res) => {
       url: upload.secure_url,
     }));
 
+    // Track newly uploaded image public_ids for rollback
+    const newImagePublicIds = newImageUploads.map((upload) => upload.public_id);
+
     // Remove old images not in existing images
     const imagesToDelete = product.image.filter(
       (img) => !existingImages.includes(img.public_id)
@@ -273,9 +276,17 @@ export const updateProduct: RequestHandler = async (req, res) => {
       .map((imageId) => product.image.find((img) => img.public_id === imageId))
       .filter((img): img is IProductImage => Boolean(img));
 
-    product.image = [...keptImages, ...newImages];
+    // Rollback: delete newly uploaded images if product save fails
+    try {
+      product.image = [...keptImages, ...newImages];
+      await product.save();
+    } catch (error) {
+      // Rollback: delete newly uploaded images if product save fails
+      await Promise.all(newImagePublicIds.map((publicId) => deleteImage(publicId)));
+      throw error;
+    }
 
-    await product.save();
+    product.image = [...keptImages, ...newImages];
 
     const transformedProduct = {
       name: product.name,
