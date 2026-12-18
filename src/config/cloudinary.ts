@@ -11,7 +11,7 @@ cloudinary.config({
 
 export const uploadImage = async (
   file: Express.Multer.File,
-  folder: string
+  folder: string,
 ): Promise<UploadApiResponse> => {
   const base64 = file.buffer.toString("base64");
   const format = file.mimetype.split("/")[1];
@@ -30,12 +30,12 @@ export const uploadImage = async (
         { quality: "auto" },
         { fetch_format: "auto" },
       ],
-    }
+    },
   );
 };
 
 export const deleteImage = async (
-  public_id: string
+  public_id: string,
 ): Promise<DeleteApiResponse> => {
   return await cloudinary.uploader.destroy(public_id);
 };

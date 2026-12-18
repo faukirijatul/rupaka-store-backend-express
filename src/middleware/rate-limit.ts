@@ -5,7 +5,7 @@ export const authLimiter = rateLimit({
   max: 5,
   standardHeaders: "draft-7",
   legacyHeaders: false,
-  validate: { xForwardedForHeader: false},
+  validate: { xForwardedForHeader: false },
   message: {
     success: false,
     message: "Too many requests, please try again later.",

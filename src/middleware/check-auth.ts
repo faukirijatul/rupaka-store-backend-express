@@ -10,16 +10,14 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
     const refreshToken = req.cookies?.refreshToken as string | undefined;
 
     if (!token && !refreshToken) {
-      return res
-        .status(401)
-        .json({ success: false, message: "Unauthorized" });
+      return res.status(401).json({ success: false, message: "Unauthorized" });
     }
 
     if (token) {
       try {
         const decodedToken = jwt.verify(
           token,
-          process.env.JWT_SECRET as string
+          process.env.JWT_SECRET as string,
         ) as jwt.JwtPayload;
 
         const user = await User.findById(decodedToken.id);
@@ -29,9 +27,7 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
             .json({ success: false, message: "Unauthorized" });
         }
 
-        if (
-          (decodedToken.tokenVersion ?? 1) !== (user.tokenVersion ?? 1)
-        ) {
+        if ((decodedToken.tokenVersion ?? 1) !== (user.tokenVersion ?? 1)) {
           return res.status(403).json({
             success: false,
             message:
@@ -55,7 +51,7 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
       try {
         const decodedToken = jwt.verify(
           refreshToken,
-          process.env.JWT_REFRESH_TOKEN_SECRET as string
+          process.env.JWT_REFRESH_TOKEN_SECRET as string,
         ) as jwt.JwtPayload;
 
         const user = await User.findById(decodedToken.id);
@@ -65,9 +61,7 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
             .json({ success: false, message: "Unauthorized" });
         }
 
-        if (
-          (decodedToken.tokenVersion ?? 1) !== (user.tokenVersion ?? 1)
-        ) {
+        if ((decodedToken.tokenVersion ?? 1) !== (user.tokenVersion ?? 1)) {
           return res.status(403).json({
             success: false,
             message:

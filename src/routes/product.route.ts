@@ -12,7 +12,7 @@ router.post(
   checkAuth,
   checkRole("admin"),
   upload.array("images", 5),
-  productController.addProduct
+  productController.addProduct,
 );
 router.get("/", productController.getAllProducts);
 router.get("/:id", productController.getProductById);
@@ -21,13 +21,13 @@ router.put(
   checkAuth,
   checkRole("admin"),
   upload.array("images", 5),
-  productController.updateProduct
+  productController.updateProduct,
 );
 router.delete(
   "/:id",
   checkAuth,
   checkRole("admin"),
-  productController.deleteProduct
+  productController.deleteProduct,
 );
 
 export default router;

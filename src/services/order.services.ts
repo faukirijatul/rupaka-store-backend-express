@@ -24,14 +24,13 @@ interface AvailabilityResult {
   message?: string;
 }
 
-/** Validate dan hitung ulang total dari sisi server */
 export const validateOrderAmounts = (
   availability: AvailabilityResult[],
-  body: CreateOrderBody
+  body: CreateOrderBody,
 ): { valid: boolean; calculatedSubtotal: number; calculatedTotal: number } => {
   const calculatedSubtotal = availability.reduce(
     (acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0),
-    0
+    0,
   );
   const calculatedTotal = calculatedSubtotal + (body.deliveryFee ?? 0);
 
@@ -47,26 +46,53 @@ export const validateOrderAmounts = (
   return { valid: true, calculatedSubtotal, calculatedTotal };
 };
 
-/** Cek stok setiap item — dipakai oleh COD & Stripe */
 export const checkProductsAvailability = async (
-  products: CreateOrderBody["products"]
+  products: CreateOrderBody["products"],
 ): Promise<AvailabilityResult[]> => {
   return Promise.all(
     products.map(async (item): Promise<AvailabilityResult> => {
       const product = await Product.findById(item.product);
-      if (!product) return { available: false, productId: item.product, message: "Product not found" };
+      if (!product)
+        return {
+          available: false,
+          productId: item.product,
+          message: "Product not found",
+        };
 
       const sizeInventory = product.sizes.find((s) => s.size === item.size);
-      if (!sizeInventory) return { available: false, productId: item.product, name: product.name, message: `Size ${item.size} not available for ${product.name}` };
-      if (sizeInventory.quantity < item.quantity) return { available: false, productId: item.product, name: product.name, message: `Only ${sizeInventory.quantity} items available for ${product.name} in size ${item.size}, requested ${item.quantity}` };
+      if (!sizeInventory)
+        return {
+          available: false,
+          productId: item.product,
+          name: product.name,
+          message: `Size ${item.size} not available for ${product.name}`,
+        };
+      if (sizeInventory.quantity < item.quantity)
+        return {
+          available: false,
+          productId: item.product,
+          name: product.name,
+          message: `Only ${sizeInventory.quantity} items available for ${product.name} in size ${item.size}, requested ${item.quantity}`,
+        };
 
-      return { available: true, productId: item.product, name: product.name, size: item.size, quantity: item.quantity, price: product.price };
-    })
+      return {
+        available: true,
+        productId: item.product,
+        name: product.name,
+        size: item.size,
+        quantity: item.quantity,
+        price: product.price,
+      };
+    }),
   );
 };
 
 export interface OrderPayload {
-  products: Array<{ product: mongoose.Types.ObjectId; quantity: number; size: string }>;
+  products: Array<{
+    product: mongoose.Types.ObjectId;
+    quantity: number;
+    size: string;
+  }>;
   amount: number;
   deliveryFee: number;
   totalAmount: number;
@@ -74,39 +100,62 @@ export interface OrderPayload {
 
 export const buildOrderPayload = (
   body: CreateOrderBody,
-  availability: AvailabilityResult[]
+  availability: AvailabilityResult[],
 ): OrderPayload => ({
   products: body.products.map((item) => {
-    const pid = typeof item.product === 'object' && item.product !== null ? (item.product as { _id: string })._id : item.product;
-    return { product: new mongoose.Types.ObjectId(pid), quantity: item.quantity, size: item.size };
+    const pid =
+      typeof item.product === "object" && item.product !== null
+        ? (item.product as { _id: string })._id
+        : item.product;
+    return {
+      product: new mongoose.Types.ObjectId(pid),
+      quantity: item.quantity,
+      size: item.size,
+    };
   }),
-  amount: availability.reduce((acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0), 0),
+  amount: availability.reduce(
+    (acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0),
+    0,
+  ),
   deliveryFee: body.deliveryFee ?? 0,
-  totalAmount: availability.reduce((acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0), 0) + (body.deliveryFee ?? 0),
+  totalAmount:
+    availability.reduce(
+      (acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0),
+      0,
+    ) + (body.deliveryFee ?? 0),
 });
 
-/** Decrement stock semua produk dalam sebuah order */
-export const decrementProductStock = async (orderProducts: IOrder["products"]) => {
+export const decrementProductStock = async (
+  orderProducts: IOrder["products"],
+) => {
   await Promise.all(
     orderProducts.map((prod) =>
       Product.findByIdAndUpdate(
         prod.product,
-        { $inc: { "sizes.$[size].quantity": -(prod.quantity ?? 0), sold: prod.quantity ?? 0 } },
-        { arrayFilters: [{ "size.size": prod.size }], new: true }
-      )
-    )
+        {
+          $inc: {
+            "sizes.$[size].quantity": -(prod.quantity ?? 0),
+            sold: prod.quantity ?? 0,
+          },
+        },
+        { arrayFilters: [{ "size.size": prod.size }], new: true },
+      ),
+    ),
   );
 };
 
-/** Kosongkan keranjang user setelah order berhasil */
 export const clearUserCart = async (userId: string) => {
-  await Cart.findOneAndUpdate({ user: userId }, { $set: { products: [] } }, { new: true });
+  await Cart.findOneAndUpdate(
+    { user: userId },
+    { $set: { products: [] } },
+    { new: true },
+  );
 };
 
 export const createStripeCheckoutSession = async (
   savedOrderId: mongoose.Types.ObjectId,
   lineItems: Stripe.Checkout.SessionCreateParams.LineItem[],
-  totalAmount: string
+  totalAmount: string,
 ) => {
   return stripe.checkout.sessions.create({
     payment_method_types: ["card"],
@@ -118,21 +167,29 @@ export const createStripeCheckoutSession = async (
   });
 };
 
-/* ========================= */
-/*   COD / Online checkout   */
-/* ========================= */
-
 export const createCODOrder = async (userId: string, body: CreateOrderBody) => {
-  // Validasi input
-  if (!body.products || body.products.length === 0) throw { status: 400, message: "No products found" };
-  if (!body.products.every((p) => Number.isInteger(p.quantity) && p.quantity >= 1)) throw { status: 400, message: "Each product quantity must be a positive integer" };
+  if (!body.products || body.products.length === 0)
+    throw { status: 400, message: "No products found" };
+  if (
+    !body.products.every((p) => Number.isInteger(p.quantity) && p.quantity >= 1)
+  )
+    throw {
+      status: 400,
+      message: "Each product quantity must be a positive integer",
+    };
 
   const availability = await checkProductsAvailability(body.products);
   const unavailable = availability.filter((p) => !p.available);
-  if (unavailable.length > 0) throw { status: 400, message: "Some products are not available", unavailableProducts: unavailable };
+  if (unavailable.length > 0)
+    throw {
+      status: 400,
+      message: "Some products are not available",
+      unavailableProducts: unavailable,
+    };
 
   const validated = validateOrderAmounts(availability, body);
-  if (!validated.valid) throw { status: 400, message: "Amount validation failed", ...validated };
+  if (!validated.valid)
+    throw { status: 400, message: "Amount validation failed", ...validated };
 
   const payload = buildOrderPayload(body, availability);
 
@@ -148,26 +205,52 @@ export const createCODOrder = async (userId: string, body: CreateOrderBody) => {
     status: "Placed",
   });
 
-  await Promise.all(payload.products.map(async (item) => {
-    await Product.findByIdAndUpdate(item.product, { $inc: { "sizes.$[size].quantity": -(item.quantity ?? 0), sold: item.quantity ?? 0 } }, { arrayFilters: [{ "size.size": item.size }], new: true });
-  }));
+  await Promise.all(
+    payload.products.map(async (item) => {
+      await Product.findByIdAndUpdate(
+        item.product,
+        {
+          $inc: {
+            "sizes.$[size].quantity": -(item.quantity ?? 0),
+            sold: item.quantity ?? 0,
+          },
+        },
+        { arrayFilters: [{ "size.size": item.size }], new: true },
+      );
+    }),
+  );
 
   const savedOrder = await order.save();
   await clearUserCart(userId);
   return savedOrder;
 };
 
-export const createOnlineOrder = async (userId: string, body: CreateOrderBody) => {
-  // Validasi input
-  if (!body.products || body.products.length === 0) throw { status: 400, message: "No products found" };
-  if (!body.products.every((p) => Number.isInteger(p.quantity) && p.quantity >= 1)) throw { status: 400, message: "Each product quantity must be a positive integer" };
+export const createOnlineOrder = async (
+  userId: string,
+  body: CreateOrderBody,
+) => {
+  if (!body.products || body.products.length === 0)
+    throw { status: 400, message: "No products found" };
+  if (
+    !body.products.every((p) => Number.isInteger(p.quantity) && p.quantity >= 1)
+  )
+    throw {
+      status: 400,
+      message: "Each product quantity must be a positive integer",
+    };
 
   const availability = await checkProductsAvailability(body.products);
   const unavailable = availability.filter((p) => !p.available);
-  if (unavailable.length > 0) throw { status: 400, message: "Some products are not available", unavailableProducts: unavailable };
+  if (unavailable.length > 0)
+    throw {
+      status: 400,
+      message: "Some products are not available",
+      unavailableProducts: unavailable,
+    };
 
   const validated = validateOrderAmounts(availability, body);
-  if (!validated.valid) throw { status: 400, message: "Amount validation failed", ...validated };
+  if (!validated.valid)
+    throw { status: 400, message: "Amount validation failed", ...validated };
 
   const payload = buildOrderPayload(body, availability);
 
@@ -185,13 +268,24 @@ export const createOnlineOrder = async (userId: string, body: CreateOrderBody) =
 
   const savedOrder = await order.save();
 
-  // Build Stripe line items
-  const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = availability.map((item) => ({
-    price_data: { currency: "idr", product_data: { name: item.name ?? "Product" }, unit_amount: (item.price ?? 0) * 100 },
-    quantity: item.quantity ?? 1,
-  }));
+  const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] =
+    availability.map((item) => ({
+      price_data: {
+        currency: "idr",
+        product_data: { name: item.name ?? "Product" },
+        unit_amount: (item.price ?? 0) * 100,
+      },
+      quantity: item.quantity ?? 1,
+    }));
   if (body.deliveryFee && body.deliveryFee > 0) {
-    lineItems.push({ price_data: { currency: "idr", product_data: { name: "Delivery Fee" }, unit_amount: body.deliveryFee * 100 }, quantity: 1 });
+    lineItems.push({
+      price_data: {
+        currency: "idr",
+        product_data: { name: "Delivery Fee" },
+        unit_amount: body.deliveryFee * 100,
+      },
+      quantity: 1,
+    });
   }
 
   const session = await stripe.checkout.sessions.create({
@@ -200,30 +294,56 @@ export const createOnlineOrder = async (userId: string, body: CreateOrderBody) =
     mode: "payment",
     success_url: `${process.env.ORIGIN}/success?orderId=${savedOrder._id}&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${process.env.ORIGIN}/cart`,
-    metadata: { userId: userId.toString(), totalAmount: String(body.totalAmount), orderId: savedOrder._id.toString() },
+    metadata: {
+      userId: userId.toString(),
+      totalAmount: String(body.totalAmount),
+      orderId: savedOrder._id.toString(),
+    },
   });
 
   return { order: savedOrder, session };
 };
 
-/* ======================= */
-/*   Payment verification  */
-/* ======================= */
-
-export const verifyStripePayment = async (userId: string, orderId: string, session_id: string) => {
+export const verifyStripePayment = async (
+  userId: string,
+  orderId: string,
+  session_id: string,
+) => {
   const order = await Order.findById(orderId);
   if (!order) throw { status: 404, message: "Order not found" };
 
   const session = await stripe.checkout.sessions.retrieve(session_id);
-  if (session.payment_status !== "paid") throw { status: 400, message: "Payment not completed or failed" };
+  if (session.payment_status !== "paid")
+    throw { status: 400, message: "Payment not completed or failed" };
 
   const stripeAmountTotal = (session.amount_total ?? 0) / 100;
-  if (Math.abs(stripeAmountTotal - order.totalAmount) > 1) throw { status: 400, message: "Payment amount does not match order total", stripeAmount: stripeAmountTotal, orderAmount: order.totalAmount };
+  if (Math.abs(stripeAmountTotal - order.totalAmount) > 1)
+    throw {
+      status: 400,
+      message: "Payment amount does not match order total",
+      stripeAmount: stripeAmountTotal,
+      orderAmount: order.totalAmount,
+    };
 
-  const updatedOrder = await Order.findByIdAndUpdate(orderId, { status: "Placed", payment: true }, { new: true });
+  const updatedOrder = await Order.findByIdAndUpdate(
+    orderId,
+    { status: "Placed", payment: true },
+    { new: true },
+  );
   await clearUserCart(userId);
   await decrementProductStock(order.products);
   return updatedOrder;
+};
+
+export const constructWebhookEvent = (
+  rawBody: string | Buffer,
+  sigHeader: string,
+) => {
+  return stripe.webhooks.constructEvent(
+    rawBody,
+    sigHeader,
+    process.env.STRIPE_WEBHOOK_SECRET!,
+  );
 };
 
 export const handleStripeWebhookEvent = async (event: Stripe.Event) => {
@@ -231,41 +351,64 @@ export const handleStripeWebhookEvent = async (event: Stripe.Event) => {
 
   const session = event.data.object;
   const orderId = session.metadata?.orderId;
-  if (!orderId) throw { status: 400, message: "Order ID not found in session metadata" };
+  if (!orderId)
+    throw { status: 400, message: "Order ID not found in session metadata" };
 
   const order = await Order.findById(orderId);
   if (!order) throw { status: 404, message: "Order not found" };
-  if (order.payment === true || order.status === "Placed") return { success: true, message: "Payment already verified via webhook", order };
+  if (order.payment === true || order.status === "Placed")
+    return {
+      success: true,
+      message: "Payment already verified via webhook",
+      order,
+    };
 
-  const updatedOrder = await Order.findByIdAndUpdate(orderId, { status: "Placed", payment: true }, { new: true });
+  const updatedOrder = await Order.findByIdAndUpdate(
+    orderId,
+    { status: "Placed", payment: true },
+    { new: true },
+  );
   await clearUserCart(order.user.toString());
   await decrementProductStock(order.products);
-  return { success: true, message: "Payment verified via webhook", order: updatedOrder };
+  return {
+    success: true,
+    message: "Payment verified via webhook",
+    order: updatedOrder,
+  };
 };
-
-/* ======================= */
-/*   Query / management    */
-/* ======================= */
 
 export const getUserOrdersService = async (userId: string) => {
   const orders = await Order.find({ user: userId })
-    .populate({ path: "products.product", select: { name: 1, price: 1, image: { $slice: 1 } } })
+    .populate({
+      path: "products.product",
+      select: { name: 1, price: 1, image: { $slice: 1 } },
+    })
     .sort({ createdAt: -1 });
 
-  if (!orders || orders.length === 0) return { success: true, message: "No orders found for this user", orders: [] };
+  if (!orders || orders.length === 0)
+    return {
+      success: true,
+      message: "No orders found for this user",
+      orders: [],
+    };
   return { success: true, count: orders.length, orders };
 };
 
 export const getAllOrdersService = async (query: Record<string, unknown>) => {
   const page = Math.max(1, parseInt(query.page as string, 10) || 1);
-  const limit = Math.min(Math.max(1, parseInt(query.limit as string, 10) || 10), 100);
+  const limit = Math.min(
+    Math.max(1, parseInt(query.limit as string, 10) || 10),
+    100,
+  );
   const skip = (page - 1) * limit;
 
   const filter: FilterQuery<IOrder> = {};
   if (query.status) filter.status = query.status as OrderStatus;
-  if (query.paymentMethod) filter.paymentMethod = query.paymentMethod as PaymentMethod;
+  if (query.paymentMethod)
+    filter.paymentMethod = query.paymentMethod as PaymentMethod;
   if (query.payment) filter.payment = query.payment === "true";
-  if (query.userId) filter.user = new mongoose.Types.ObjectId(query.userId as string);
+  if (query.userId)
+    filter.user = new mongoose.Types.ObjectId(query.userId as string);
 
   const sort: Record<string, 1 | -1> = {};
   const sortBy = (query.sortBy as string) || "createdAt";
@@ -273,34 +416,70 @@ export const getAllOrdersService = async (query: Record<string, unknown>) => {
   sort[sortBy] = sortOrder === "asc" ? 1 : -1;
 
   const orders = await Order.find(filter)
-    .populate({ path: "products.product", select: { name: 1, price: 1, image: { $slice: 1 } } })
+    .populate({
+      path: "products.product",
+      select: { name: 1, price: 1, image: { $slice: 1 } },
+    })
     .populate({ path: "user", select: "email name" })
     .sort(sort)
     .skip(skip)
     .limit(limit);
 
   const totalOrders = await Order.countDocuments(filter);
-  return { success: true, total: totalOrders, page, pages: Math.ceil(totalOrders / limit), limit, count: orders.length, orders };
+  return {
+    success: true,
+    total: totalOrders,
+    page,
+    pages: Math.ceil(totalOrders / limit),
+    limit,
+    count: orders.length,
+    orders,
+  };
 };
 
 import type { FilterQuery } from "mongoose";
 
 export const getOrderByIdService = async (orderId: string) => {
   const order = await Order.findById(orderId)
-    .populate({ path: "products.product", select: { name: 1, price: 1, image: { $slice: 1 } } })
+    .populate({
+      path: "products.product",
+      select: { name: 1, price: 1, image: { $slice: 1 } },
+    })
     .populate({ path: "user", select: "email name" });
 
   if (!order) throw { status: 404, message: "Order not found" };
   return order;
 };
 
-export const updateOrderStatusService = async (orderId: string, status: OrderStatus) => {
-  const validStatuses: OrderStatus[] = ["Unpaid", "Placed", "Processing", "Shipped", "Delivered", "Cancelled", "Returned"];
-  if (!validStatuses.includes(status)) throw { status: 400, message: `Status must be one of: ${validStatuses.join(", ")}` };
+export const updateOrderStatusService = async (
+  orderId: string,
+  status: OrderStatus,
+) => {
+  const validStatuses: OrderStatus[] = [
+    "Unpaid",
+    "Placed",
+    "Processing",
+    "Shipped",
+    "Delivered",
+    "Cancelled",
+    "Returned",
+  ];
+  if (!validStatuses.includes(status))
+    throw {
+      status: 400,
+      message: `Status must be one of: ${validStatuses.join(", ")}`,
+    };
 
   const order = await Order.findById(orderId);
   if (!order) throw { status: 404, message: "Order not found" };
 
-  const updatedOrder = await Order.findByIdAndUpdate(orderId, { status }, { new: true }).populate({ path: "products.product", select: { name: 1, price: 1, image: { $slice: 1 } } });
+  const updatedOrder = await Order.findByIdAndUpdate(
+    orderId,
+    { status },
+    { new: true },
+  ).populate({
+    path: "products.product",
+    select: { name: 1, price: 1, image: { $slice: 1 } },
+  });
   return updatedOrder;
 };

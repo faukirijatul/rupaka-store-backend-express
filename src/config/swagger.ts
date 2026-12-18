@@ -38,7 +38,8 @@ export const swaggerSpec = {
         type: "apiKey",
         in: "cookie",
         name: "token",
-        description: "Falls back to the `refreshToken` cookie when `token` is expired.",
+        description:
+          "Falls back to the `refreshToken` cookie when `token` is expired.",
       },
     },
     schemas: {
@@ -47,7 +48,10 @@ export const swaggerSpec = {
         properties: {
           success: { type: "boolean", example: false },
           message: { type: "string" },
-          error: { type: "string", description: "Raw exception message (5xx only)" },
+          error: {
+            type: "string",
+            description: "Raw exception message (5xx only)",
+          },
         },
       },
       Role: { type: "string", enum: ["user", "admin"] },
@@ -96,7 +100,10 @@ export const swaggerSpec = {
           name: { type: "string" },
           description: { type: "string" },
           price: { type: "number" },
-          image: { type: "array", items: { $ref: "#/components/schemas/Image" } },
+          image: {
+            type: "array",
+            items: { $ref: "#/components/schemas/Image" },
+          },
           sold: { type: "integer" },
           category: { type: "string" },
           subCategory: { type: "string" },
@@ -118,7 +125,10 @@ export const swaggerSpec = {
           },
           category: { type: "string" },
           subCategory: { type: "string" },
-          sizes: { type: "array", items: { $ref: "#/components/schemas/SizeStock" } },
+          sizes: {
+            type: "array",
+            items: { $ref: "#/components/schemas/SizeStock" },
+          },
           sold: { type: "integer" },
           createdAt: { type: "string", format: "date-time" },
           updatedAt: { type: "string", format: "date-time" },
@@ -142,7 +152,10 @@ export const swaggerSpec = {
               _id: { type: "string" },
               name: { type: "string" },
               price: { type: "number" },
-              image: { type: "array", items: { $ref: "#/components/schemas/Image" } },
+              image: {
+                type: "array",
+                items: { $ref: "#/components/schemas/Image" },
+              },
               category: { type: "string" },
               subCategory: { type: "string" },
             },
@@ -156,7 +169,10 @@ export const swaggerSpec = {
         properties: {
           _id: { type: "string" },
           user: { type: "string" },
-          products: { type: "array", items: { $ref: "#/components/schemas/CartItem" } },
+          products: {
+            type: "array",
+            items: { $ref: "#/components/schemas/CartItem" },
+          },
           createdAt: { type: "string", format: "date-time" },
           updatedAt: { type: "string", format: "date-time" },
         },
@@ -185,10 +201,20 @@ export const swaggerSpec = {
       },
       OrderCreateRequest: {
         type: "object",
-        required: ["paymentMethod", "products", "amount", "deliveryFee", "totalAmount", "deliveryData"],
+        required: [
+          "paymentMethod",
+          "products",
+          "amount",
+          "deliveryFee",
+          "totalAmount",
+          "deliveryData",
+        ],
         properties: {
           paymentMethod: { $ref: "#/components/schemas/PaymentMethod" },
-          products: { type: "array", items: { $ref: "#/components/schemas/OrderLineItem" } },
+          products: {
+            type: "array",
+            items: { $ref: "#/components/schemas/OrderLineItem" },
+          },
           amount: { type: "number", description: "Subtotal of all line items" },
           deliveryFee: { type: "number" },
           totalAmount: { type: "number", description: "amount + deliveryFee" },
@@ -200,7 +226,10 @@ export const swaggerSpec = {
         properties: {
           _id: { type: "string" },
           user: { type: "string" },
-          products: { type: "array", items: { $ref: "#/components/schemas/OrderLineItem" } },
+          products: {
+            type: "array",
+            items: { $ref: "#/components/schemas/OrderLineItem" },
+          },
           amount: { type: "number" },
           deliveryFee: { type: "number" },
           totalAmount: { type: "number" },
@@ -229,8 +258,16 @@ export const swaggerSpec = {
                 required: ["name", "email", "password"],
                 properties: {
                   name: { type: "string", example: "Budi Santoso" },
-                  email: { type: "string", format: "email", example: "budi@example.com" },
-                  password: { type: "string", minLength: 8, example: "password123" },
+                  email: {
+                    type: "string",
+                    format: "email",
+                    example: "budi@example.com",
+                  },
+                  password: {
+                    type: "string",
+                    minLength: 8,
+                    example: "password123",
+                  },
                 },
               },
             },
@@ -245,7 +282,9 @@ export const swaggerSpec = {
               user: { $ref: "#/components/schemas/User" },
             },
           }),
-          "400": errorResponse("Duplicate email, invalid email, or password shorter than 8 characters"),
+          "400": errorResponse(
+            "Duplicate email, invalid email, or password shorter than 8 characters",
+          ),
           "500": errorResponse("Register failed"),
         },
       },
@@ -271,14 +310,17 @@ export const swaggerSpec = {
           },
         },
         responses: {
-          "200": jsonResponse("Login successful; `token` and `refreshToken` cookies are set", {
-            type: "object",
-            properties: {
-              success: { type: "boolean" },
-              message: { type: "string", example: "Login successful" },
-              user: { $ref: "#/components/schemas/User" },
+          "200": jsonResponse(
+            "Login successful; `token` and `refreshToken` cookies are set",
+            {
+              type: "object",
+              properties: {
+                success: { type: "boolean" },
+                message: { type: "string", example: "Login successful" },
+                user: { $ref: "#/components/schemas/User" },
+              },
             },
-          }),
+          ),
           "400": errorResponse("Invalid email or password"),
           "500": errorResponse("Login failed"),
         },
@@ -308,7 +350,8 @@ export const swaggerSpec = {
       put: {
         tags: ["Users"],
         summary: "Update own profile",
-        description: "All fields are optional. Sending no recognised field returns 400.",
+        description:
+          "All fields are optional. Sending no recognised field returns 400.",
         security: authRefs,
         requestBody: {
           required: true,
@@ -363,7 +406,12 @@ export const swaggerSpec = {
         summary: "List products",
         security: noAuth,
         parameters: [
-          { name: "search", in: "query", schema: { type: "string" }, description: "Case-insensitive match on name and description" },
+          {
+            name: "search",
+            in: "query",
+            schema: { type: "string" },
+            description: "Case-insensitive match on name and description",
+          },
           {
             name: "category",
             in: "query",
@@ -383,15 +431,27 @@ export const swaggerSpec = {
           {
             name: "sortBy",
             in: "query",
-            schema: { type: "string", enum: ["price", "sold", "createdAt"], default: "createdAt" },
+            schema: {
+              type: "string",
+              enum: ["price", "sold", "createdAt"],
+              default: "createdAt",
+            },
           },
           {
             name: "sortOrder",
             in: "query",
             schema: { type: "string", enum: ["asc", "desc"], default: "desc" },
           },
-          { name: "page", in: "query", schema: { type: "integer", minimum: 1, default: 1 } },
-          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, default: 40 } },
+          {
+            name: "page",
+            in: "query",
+            schema: { type: "integer", minimum: 1, default: 1 },
+          },
+          {
+            name: "limit",
+            in: "query",
+            schema: { type: "integer", minimum: 1, default: 40 },
+          },
         ],
         responses: {
           "200": jsonResponse("Product list", {
@@ -399,7 +459,10 @@ export const swaggerSpec = {
             properties: {
               success: { type: "boolean" },
               message: { type: "string" },
-              products: { type: "array", items: { $ref: "#/components/schemas/ProductSummary" } },
+              products: {
+                type: "array",
+                items: { $ref: "#/components/schemas/ProductSummary" },
+              },
               pagination: { $ref: "#/components/schemas/Pagination" },
             },
           }),
@@ -416,11 +479,22 @@ export const swaggerSpec = {
             "multipart/form-data": {
               schema: {
                 type: "object",
-                required: ["name", "description", "price", "category", "subCategory", "sizes", "images"],
+                required: [
+                  "name",
+                  "description",
+                  "price",
+                  "category",
+                  "subCategory",
+                  "sizes",
+                  "images",
+                ],
                 properties: {
                   name: { type: "string" },
                   description: { type: "string" },
-                  price: { type: "string", description: "Numeric value sent as text" },
+                  price: {
+                    type: "string",
+                    description: "Numeric value sent as text",
+                  },
                   category: { type: "string", example: "Men" },
                   subCategory: { type: "string", example: "Topwear" },
                   sizes: {
@@ -456,7 +530,9 @@ export const swaggerSpec = {
       },
     },
     "/products/{id}": {
-      parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+      parameters: [
+        { name: "id", in: "path", required: true, schema: { type: "string" } },
+      ],
       get: {
         tags: ["Products"],
         summary: "Get product details",
@@ -471,7 +547,9 @@ export const swaggerSpec = {
             },
           }),
           "404": errorResponse("Product not found"),
-          "500": errorResponse("Server error (also returned for a malformed ObjectId)"),
+          "500": errorResponse(
+            "Server error (also returned for a malformed ObjectId)",
+          ),
         },
       },
       put: {
@@ -550,13 +628,16 @@ export const swaggerSpec = {
         summary: "Get the current user's cart",
         security: authRefs,
         responses: {
-          "200": jsonResponse("Cart (`cart.products` is empty when no cart exists yet)", {
-            type: "object",
-            properties: {
-              success: { type: "boolean" },
-              cart: { $ref: "#/components/schemas/Cart" },
+          "200": jsonResponse(
+            "Cart (`cart.products` is empty when no cart exists yet)",
+            {
+              type: "object",
+              properties: {
+                success: { type: "boolean" },
+                cart: { $ref: "#/components/schemas/Cart" },
+              },
             },
-          }),
+          ),
           "401": errorResponse("Unauthorized"),
           "500": errorResponse("Get cart failed"),
         },
@@ -564,7 +645,8 @@ export const swaggerSpec = {
       post: {
         tags: ["Cart"],
         summary: "Add item(s) to the cart",
-        description: "Use `action: \"add\"` for a single item or `action: \"bulk-add\"` for multiple items.",
+        description:
+          'Use `action: "add"` for a single item or `action: "bulk-add"` for multiple items.',
         security: authRefs,
         requestBody: {
           required: true,
@@ -605,7 +687,9 @@ export const swaggerSpec = {
               cart: { $ref: "#/components/schemas/Cart" },
             },
           }),
-          "400": errorResponse("Missing fields, size not available, or not enough stock"),
+          "400": errorResponse(
+            "Missing fields, size not available, or not enough stock",
+          ),
           "401": errorResponse("Unauthorized"),
           "404": errorResponse("Product not found"),
           "500": errorResponse("Failed add to cart"),
@@ -614,7 +698,8 @@ export const swaggerSpec = {
       put: {
         tags: ["Cart"],
         summary: "Set a line item's quantity",
-        description: "`quantity` must be greater than 0. To remove a line, use `DELETE /cart/products/{productId}/{size}`.",
+        description:
+          "`quantity` must be greater than 0. To remove a line, use `DELETE /cart/products/{productId}/{size}`.",
         security: authRefs,
         requestBody: {
           required: true,
@@ -655,8 +740,18 @@ export const swaggerSpec = {
         summary: "Remove one line item from the cart",
         security: authRefs,
         parameters: [
-          { name: "productId", in: "path", required: true, schema: { type: "string" } },
-          { name: "size", in: "path", required: true, schema: { type: "string" } },
+          {
+            name: "productId",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+          {
+            name: "size",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
         ],
         responses: {
           "200": jsonResponse("Product removed from cart", {
@@ -681,14 +776,55 @@ export const swaggerSpec = {
           "Paginated and filterable list of all orders. Supports query params: page, limit, status, paymentMethod, payment, userId, sortBy, sortOrder.",
         security: authRefs,
         parameters: [
-          { name: "page", in: "query", schema: { type: "integer", minimum: 1 }, description: "Page number (default 1)" },
-          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 }, description: "Items per page (default 10, max 100)" },
-          { name: "status", in: "query", schema: { type: "string" }, description: "Filter by status (Unpaid, Placed, Processing, Shipped, Delivered, Cancelled, Returned)" },
-          { name: "paymentMethod", in: "query", schema: { type: "string" }, description: "Filter by paymentMethod (cod or online)" },
-          { name: "payment", in: "query", schema: { type: "string" }, description: "Filter by payment status (true or false)" },
-          { name: "userId", in: "query", schema: { type: "string" }, description: "Filter by user ID" },
-          { name: "sortBy", in: "query", schema: { type: "string" }, description: "Field to sort by (default createdAt)" },
-          { name: "sortOrder", in: "query", schema: { type: "string", enum: ["asc", "desc"] }, description: "Sort direction (default desc)" },
+          {
+            name: "page",
+            in: "query",
+            schema: { type: "integer", minimum: 1 },
+            description: "Page number (default 1)",
+          },
+          {
+            name: "limit",
+            in: "query",
+            schema: { type: "integer", minimum: 1, maximum: 100 },
+            description: "Items per page (default 10, max 100)",
+          },
+          {
+            name: "status",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "Filter by status (Unpaid, Placed, Processing, Shipped, Delivered, Cancelled, Returned)",
+          },
+          {
+            name: "paymentMethod",
+            in: "query",
+            schema: { type: "string" },
+            description: "Filter by paymentMethod (cod or online)",
+          },
+          {
+            name: "payment",
+            in: "query",
+            schema: { type: "string" },
+            description: "Filter by payment status (true or false)",
+          },
+          {
+            name: "userId",
+            in: "query",
+            schema: { type: "string" },
+            description: "Filter by user ID",
+          },
+          {
+            name: "sortBy",
+            in: "query",
+            schema: { type: "string" },
+            description: "Field to sort by (default createdAt)",
+          },
+          {
+            name: "sortOrder",
+            in: "query",
+            schema: { type: "string", enum: ["asc", "desc"] },
+            description: "Sort direction (default desc)",
+          },
         ],
         responses: {
           "200": jsonResponse("All orders (paginated)", {
@@ -700,7 +836,10 @@ export const swaggerSpec = {
               pages: { type: "integer" },
               limit: { type: "integer" },
               count: { type: "integer" },
-              orders: { type: "array", items: { $ref: "#/components/schemas/Order" } },
+              orders: {
+                type: "array",
+                items: { $ref: "#/components/schemas/Order" },
+              },
             },
           }),
           "401": errorResponse("Unauthorized"),
@@ -721,7 +860,10 @@ export const swaggerSpec = {
               success: { type: "boolean" },
               message: { type: "string" },
               count: { type: "integer" },
-              orders: { type: "array", items: { $ref: "#/components/schemas/Order" } },
+              orders: {
+                type: "array",
+                items: { $ref: "#/components/schemas/Order" },
+              },
             },
           }),
           "401": errorResponse("Unauthorized"),
@@ -731,12 +873,15 @@ export const swaggerSpec = {
       post: {
         tags: ["Orders"],
         summary: "Create an order",
-        description: "Place a new order. Use `paymentMethod: \"cod\"` for COD or `paymentMethod: \"online\"` for Stripe checkout.",
+        description:
+          'Place a new order. Use `paymentMethod: "cod"` for COD or `paymentMethod: "online"` for Stripe checkout.',
         security: authRefs,
         requestBody: {
           required: true,
           content: {
-            "application/json": { schema: { $ref: "#/components/schemas/OrderCreateRequest" } },
+            "application/json": {
+              schema: { $ref: "#/components/schemas/OrderCreateRequest" },
+            },
           },
         },
         responses: {
@@ -744,11 +889,16 @@ export const swaggerSpec = {
             type: "object",
             properties: {
               success: { type: "boolean" },
-              message: { type: "string", example: "Order created successfully" },
+              message: {
+                type: "string",
+                example: "Order created successfully",
+              },
               order: { $ref: "#/components/schemas/Order" },
             },
           }),
-          "400": errorResponse("Wrong payment method, no products, or unavailable products"),
+          "400": errorResponse(
+            "Wrong payment method, no products, or unavailable products",
+          ),
           "401": errorResponse("Unauthorized"),
           "500": errorResponse("Create order failed"),
         },
@@ -762,14 +912,55 @@ export const swaggerSpec = {
           "Paginated and filterable list of all orders. Supports query params: page, limit, status, paymentMethod, payment, userId, sortBy, sortOrder.",
         security: authRefs,
         parameters: [
-          { name: "page", in: "query", schema: { type: "integer", minimum: 1 }, description: "Page number (default 1)" },
-          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 }, description: "Items per page (default 10, max 100)" },
-          { name: "status", in: "query", schema: { type: "string" }, description: "Filter by status (Unpaid, Placed, Processing, Shipped, Delivered, Cancelled, Returned)" },
-          { name: "paymentMethod", in: "query", schema: { type: "string" }, description: "Filter by paymentMethod (cod or online)" },
-          { name: "payment", in: "query", schema: { type: "string" }, description: "Filter by payment status (true or false)" },
-          { name: "userId", in: "query", schema: { type: "string" }, description: "Filter by user ID" },
-          { name: "sortBy", in: "query", schema: { type: "string" }, description: "Field to sort by (default createdAt)" },
-          { name: "sortOrder", in: "query", schema: { type: "string", enum: ["asc", "desc"] }, description: "Sort direction (default desc)" },
+          {
+            name: "page",
+            in: "query",
+            schema: { type: "integer", minimum: 1 },
+            description: "Page number (default 1)",
+          },
+          {
+            name: "limit",
+            in: "query",
+            schema: { type: "integer", minimum: 1, maximum: 100 },
+            description: "Items per page (default 10, max 100)",
+          },
+          {
+            name: "status",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "Filter by status (Unpaid, Placed, Processing, Shipped, Delivered, Cancelled, Returned)",
+          },
+          {
+            name: "paymentMethod",
+            in: "query",
+            schema: { type: "string" },
+            description: "Filter by paymentMethod (cod or online)",
+          },
+          {
+            name: "payment",
+            in: "query",
+            schema: { type: "string" },
+            description: "Filter by payment status (true or false)",
+          },
+          {
+            name: "userId",
+            in: "query",
+            schema: { type: "string" },
+            description: "Filter by user ID",
+          },
+          {
+            name: "sortBy",
+            in: "query",
+            schema: { type: "string" },
+            description: "Field to sort by (default createdAt)",
+          },
+          {
+            name: "sortOrder",
+            in: "query",
+            schema: { type: "string", enum: ["asc", "desc"] },
+            description: "Sort direction (default desc)",
+          },
         ],
         responses: {
           "200": jsonResponse("All orders (paginated)", {
@@ -781,7 +972,10 @@ export const swaggerSpec = {
               pages: { type: "integer" },
               limit: { type: "integer" },
               count: { type: "integer" },
-              orders: { type: "array", items: { $ref: "#/components/schemas/Order" } },
+              orders: {
+                type: "array",
+                items: { $ref: "#/components/schemas/Order" },
+              },
             },
           }),
           "401": errorResponse("Unauthorized"),
@@ -828,7 +1022,14 @@ export const swaggerSpec = {
       },
     },
     "/orders/{orderId}": {
-      parameters: [{ name: "orderId", in: "path", required: true, schema: { type: "string" } }],
+      parameters: [
+        {
+          name: "orderId",
+          in: "path",
+          required: true,
+          schema: { type: "string" },
+        },
+      ],
       get: {
         tags: ["Orders"],
         summary: "Get a single order",
@@ -857,7 +1058,9 @@ export const swaggerSpec = {
               schema: {
                 type: "object",
                 required: ["status"],
-                properties: { status: { $ref: "#/components/schemas/OrderStatus" } },
+                properties: {
+                  status: { $ref: "#/components/schemas/OrderStatus" },
+                },
               },
             },
           },
@@ -867,7 +1070,10 @@ export const swaggerSpec = {
             type: "object",
             properties: {
               success: { type: "boolean" },
-              message: { type: "string", example: "Order status updated successfully" },
+              message: {
+                type: "string",
+                example: "Order status updated successfully",
+              },
               order: { $ref: "#/components/schemas/Order" },
             },
           }),
@@ -891,8 +1097,16 @@ export const swaggerSpec = {
             properties: {
               status: { type: "string", example: "healthy" },
               timestamp: { type: "string", format: "date-time" },
-              database: { type: "string", example: "connected", description: "disconnected | connected | connecting | disconnecting" },
-              uptime: { type: "number", description: "Process uptime in seconds" },
+              database: {
+                type: "string",
+                example: "connected",
+                description:
+                  "disconnected | connected | connecting | disconnecting",
+              },
+              uptime: {
+                type: "number",
+                description: "Process uptime in seconds",
+              },
             },
           }),
           "503": errorResponse("Service unhealthy (database disconnected)"),

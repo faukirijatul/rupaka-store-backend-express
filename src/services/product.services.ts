@@ -16,12 +16,17 @@ interface AddProductInput {
   sizes: IProductSize[];
 }
 
-export const addProductService = async (body: AddProductInput, files: Express.Multer.File[]) => {
+export const addProductService = async (
+  body: AddProductInput,
+  files: Express.Multer.File[],
+) => {
   if (files.length === 0) throw { status: 400, message: "Image is required" };
 
   let uploadedImages: UploadApiResponse[] = [];
   try {
-    uploadedImages = await Promise.all(files.map((file) => uploadImage(file, PRODUCT_IMAGE_FOLDER)));
+    uploadedImages = await Promise.all(
+      files.map((file) => uploadImage(file, PRODUCT_IMAGE_FOLDER)),
+    );
 
     const images = uploadedImages.map((upload) => ({
       public_id: upload.public_id,
@@ -32,15 +37,12 @@ export const addProductService = async (body: AddProductInput, files: Express.Mu
     await product.save();
     return product;
   } catch (error) {
-    // Rollback Cloudinary uploads jika save gagal
-    await Promise.all(uploadedImages.map((image) => deleteImage(image.public_id)));
+    await Promise.all(
+      uploadedImages.map((image) => deleteImage(image.public_id)),
+    );
     throw error;
   }
 };
-
-/* ========================= */
-/*   Query                    */
-/* ========================= */
 
 export const getAllProductsService = async (query: Record<string, unknown>) => {
   const search = (query.search as string) || "";
@@ -49,7 +51,10 @@ export const getAllProductsService = async (query: Record<string, unknown>) => {
   const sortBy = (query.sortBy as string) || "createdAt";
   const sortOrder = (query.sortOrder as string) || "desc";
   const page = Math.max(1, parseInt(query.page as string, 10));
-  const limit = Math.min(Math.max(1, parseInt(query.limit as string, 10)), MAX_LIMIT);
+  const limit = Math.min(
+    Math.max(1, parseInt(query.limit as string, 10)),
+    MAX_LIMIT,
+  );
   const skip = (page - 1) * limit;
 
   const filter: Record<string, unknown> = {};
@@ -60,18 +65,34 @@ export const getAllProductsService = async (query: Record<string, unknown>) => {
       { description: { $regex: search, $options: "i" } },
     ];
   }
-  if (category) filter.category = Array.isArray(category) ? { $in: category } : category;
-  if (subCategory) filter.subCategory = Array.isArray(subCategory) ? { $in: subCategory } : subCategory;
+  if (category)
+    filter.category = Array.isArray(category) ? { $in: category } : category;
+  if (subCategory)
+    filter.subCategory = Array.isArray(subCategory)
+      ? { $in: subCategory }
+      : subCategory;
 
   const validSortFields = ["price", "sold", "createdAt"];
-  const sanitizedSortBy = validSortFields.includes(sortBy) ? sortBy : "createdAt";
-  const sort: Record<string, 1 | -1> = { [sanitizedSortBy]: sortOrder === "asc" ? 1 : -1 };
+  const sanitizedSortBy = validSortFields.includes(sortBy)
+    ? sortBy
+    : "createdAt";
+  const sort: Record<string, 1 | -1> = {
+    [sanitizedSortBy]: sortOrder === "asc" ? 1 : -1,
+  };
 
   const products = await Product.find(filter)
     .sort(sort)
     .skip(skip)
     .limit(limit)
-    .select({ name: 1, description: 1, price: 1, image: { $slice: 1 }, sold: 1, category: 1, subCategory: 1 });
+    .select({
+      name: 1,
+      description: 1,
+      price: 1,
+      image: { $slice: 1 },
+      sold: 1,
+      category: 1,
+      subCategory: 1,
+    });
 
   const totalProducts = await Product.countDocuments(filter);
   const totalPages = Math.ceil(totalProducts / limit);
@@ -96,17 +117,16 @@ export const getProductByIdService = async (id: string) => {
     image: product.image.map((img) => ({ url: img.url })),
     category: product.category,
     subCategory: product.subCategory,
-    sizes: product.sizes.map((size) => ({ size: size.size, quantity: size.quantity })),
+    sizes: product.sizes.map((size) => ({
+      size: size.size,
+      quantity: size.quantity,
+    })),
     sold: product.sold,
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,
   };
   return transformedProduct;
 };
-
-/* ========================= */
-/*   Mutasi                   */
-/* ========================= */
 
 interface UpdateProductInput {
   name?: string;
@@ -121,25 +141,26 @@ interface UpdateProductInput {
 export const updateProductService = async (
   id: string,
   body: UpdateProductInput,
-  files: Express.Multer.File[]
+  files: Express.Multer.File[],
 ) => {
   const product = await Product.findById(id);
   if (!product) throw { status: 404, message: "Product not found" };
 
-  // Upload gambar baru
-  const newImageUploads = await Promise.all(files.map((file) => uploadImage(file, PRODUCT_IMAGE_FOLDER)));
+  const newImageUploads = await Promise.all(
+    files.map((file) => uploadImage(file, PRODUCT_IMAGE_FOLDER)),
+  );
   const newImages = newImageUploads.map((upload) => ({
     public_id: upload.public_id,
     url: upload.secure_url,
   }));
   const newImagePublicIds = newImageUploads.map((upload) => upload.public_id);
 
-  // Hapus gambar lama yang tidak dipakai
   const existingImages = body.existingImages ?? [];
-  const imagesToDelete = product.image.filter((img) => !existingImages.includes(img.public_id));
+  const imagesToDelete = product.image.filter(
+    (img) => !existingImages.includes(img.public_id),
+  );
   await Promise.all(imagesToDelete.map((img) => deleteImage(img.public_id)));
 
-  // Simpan perubahan
   product.name = body.name || product.name;
   product.description = body.description || product.description;
   product.price = body.price != null ? Number(body.price) : product.price;
@@ -155,8 +176,9 @@ export const updateProductService = async (
     product.image = [...keptImages, ...newImages];
     await product.save();
   } catch (error) {
-    // Rollback: hapus gambar baru jika save gagal
-    await Promise.all(newImagePublicIds.map((publicId) => deleteImage(publicId)));
+    await Promise.all(
+      newImagePublicIds.map((publicId) => deleteImage(publicId)),
+    );
     throw error;
   }
 
@@ -167,7 +189,10 @@ export const updateProductService = async (
     image: product.image.map((img) => ({ url: img.url })),
     category: product.category,
     subCategory: product.subCategory,
-    sizes: product.sizes.map((size) => ({ size: size.size, quantity: size.quantity })),
+    sizes: product.sizes.map((size) => ({
+      size: size.size,
+      quantity: size.quantity,
+    })),
     sold: product.sold,
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,
