@@ -522,21 +522,25 @@ export const stripeWebhook: RequestHandler = async (req, res) => {
     return res.status(400).send("Missing Stripe-Signature header");
   }
 
-  let event;
-
   try {
-    event = stripe.webhooks.constructEvent(
-      req.body,
-      sigHeader,
-      process.env.STRIPE_WEBHOOK_SECRET!
-    );
-  } catch (err) {
-    console.error(`Webhook signature verification failed: ${(err as Error).message}`);
-    return res.status(400).send(`Webhook Error: ${(err as Error).message}`);
-  }
+    let event;
 
-  // Handle the checkout.session.completed event
-  if (event.type === "checkout.session.completed") {
+    try {
+      event = stripe.webhooks.constructEvent(
+        req.body,
+        sigHeader,
+        process.env.STRIPE_WEBHOOK_SECRET!
+      );
+    } catch (err) {
+      console.error(`Webhook signature verification failed: ${(err as Error).message}`);
+      return res.status(400).send(`Webhook Error: ${(err as Error).message}`);
+    }
+
+    // Idempotency: only process each order once
+    if (event.type !== "checkout.session.completed") {
+      return res.status(200).json({ received: true });
+    }
+
     const session = event.data.object;
 
     // Get the orderId from session metadata
@@ -546,10 +550,18 @@ export const stripeWebhook: RequestHandler = async (req, res) => {
       return res.status(400).send("Order ID not found in session metadata");
     }
 
-    // Find and update the order
     const order = await Order.findById(orderId);
     if (!order) {
       return res.status(404).send("Order not found");
+    }
+
+    // Skip processing if the order has already been paid/placed
+    if (order.payment === true || order.status === "Placed") {
+      return res.status(200).json({
+        success: true,
+        message: "Payment already verified via webhook",
+        order,
+      });
     }
 
     // Mark order as paid and placed
@@ -583,15 +595,19 @@ export const stripeWebhook: RequestHandler = async (req, res) => {
       )
     );
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Payment verified via webhook",
       order: updatedOrder,
     });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({
+      success: false,
+      message: "Stripe Verify Failed",
+      error: (error as Error).message,
+    });
   }
-
-  return res.status(200).json({ received: true });
-
 };
 
 // Get all orders for the logged-in user
