@@ -152,11 +152,14 @@ export const createOrder: RequestHandler = async (req, res) => {
         })
       );
 
-      const products = body.products.map((item) => ({
-        product: new mongoose.Types.ObjectId(item.product),
-        quantity: item.quantity,
-        size: item.size,
-      }));
+      const products = body.products.map((item) => {
+        const pid = typeof item.product === 'object' && item.product !== null ? (item.product as { _id: string })._id : item.product;
+        return {
+          product: new mongoose.Types.ObjectId(pid),
+          quantity: item.quantity,
+          size: item.size,
+        };
+      });
 
       // Create a new order with server-verified amounts
       const order = new Order({
@@ -222,11 +225,14 @@ export const createOrder: RequestHandler = async (req, res) => {
         });
       }
 
-      const products = body.products.map((item) => ({
-        product: new mongoose.Types.ObjectId(item.product),
-        quantity: item.quantity,
-        size: item.size,
-      }));
+      const products = body.products.map((item) => {
+        const pid = typeof item.product === 'object' && item.product !== null ? (item.product as { _id: string })._id : item.product;
+        return {
+          product: new mongoose.Types.ObjectId(pid),
+          quantity: item.quantity,
+          size: item.size,
+        };
+      });
 
       // Create a new order with server-verified amounts
       const order = new Order({
@@ -354,11 +360,14 @@ export const createStripeOrder: RequestHandler = async (req, res) => {
       });
     }
 
-    const products = body.products.map((item) => ({
-      product: new mongoose.Types.ObjectId(item.product),
-      quantity: item.quantity,
-      size: item.size,
-    }));
+    const products = body.products.map((item) => {
+      const pid = typeof item.product === 'object' && item.product !== null ? (item.product as { _id: string })._id : item.product;
+      return {
+        product: new mongoose.Types.ObjectId(pid),
+        quantity: item.quantity,
+        size: item.size,
+      };
+    });
 
     // Create a new order with server-verified amounts
     const order = new Order({
