@@ -104,6 +104,14 @@ export const createOrder: RequestHandler = async (req, res) => {
         });
       }
 
+      // Validate quantity for each product
+      if (!body.products.every((p) => Number.isInteger(p.quantity) && p.quantity >= 1)) {
+        return res.status(400).json({
+          success: false,
+          message: "Each product quantity must be a positive integer",
+        });
+      }
+
       const isProductAvailable = await checkProductsAvailability(body.products);
 
       const unavailableProducts = isProductAvailable.filter((p) => !p.available);
@@ -122,6 +130,22 @@ export const createOrder: RequestHandler = async (req, res) => {
       );
       const calculatedTotal =
         calculatedSubtotal + (body.deliveryFee ?? 0);
+
+      if (!Number.isFinite(body.deliveryFee) || body.deliveryFee < 0) {
+        return res.status(400).json({
+          success: false,
+          message: "deliveryFee must be a non-negative number",
+        });
+      }
+
+      if (Math.abs(calculatedSubtotal - (body.amount ?? 0)) > 1) {
+        return res.status(400).json({
+          success: false,
+          message: "Subtotal does not match calculated amount",
+          calculatedAmount: calculatedSubtotal,
+          clientAmount: body.amount,
+        });
+      }
 
       if (Math.abs(calculatedTotal - (body.totalAmount ?? 0)) > 1) {
         return res.status(400).json({
@@ -196,6 +220,14 @@ export const createOrder: RequestHandler = async (req, res) => {
         });
       }
 
+      // Validate quantity for each product
+      if (!body.products.every((p) => Number.isInteger(p.quantity) && p.quantity >= 1)) {
+        return res.status(400).json({
+          success: false,
+          message: "Each product quantity must be a positive integer",
+        });
+      }
+
       const isProductAvailable = await checkProductsAvailability(body.products);
 
       const unavailableProducts = isProductAvailable.filter((p) => !p.available);
@@ -214,6 +246,22 @@ export const createOrder: RequestHandler = async (req, res) => {
       );
       const calculatedTotal =
         calculatedSubtotal + (body.deliveryFee ?? 0);
+
+      if (!Number.isFinite(body.deliveryFee) || body.deliveryFee < 0) {
+        return res.status(400).json({
+          success: false,
+          message: "deliveryFee must be a non-negative number",
+        });
+      }
+
+      if (Math.abs(calculatedSubtotal - (body.amount ?? 0)) > 1) {
+        return res.status(400).json({
+          success: false,
+          message: "Subtotal does not match calculated amount",
+          calculatedAmount: calculatedSubtotal,
+          clientAmount: body.amount,
+        });
+      }
 
       if (Math.abs(calculatedTotal - (body.totalAmount ?? 0)) > 1) {
         return res.status(400).json({
@@ -342,15 +390,31 @@ export const createStripeOrder: RequestHandler = async (req, res) => {
       });
     }
 
-    // Validate total amount from client against server-side calculation
-    const calculatedSubtotal = isProductAvailable.reduce(
-      (acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0),
-      0
-    );
-    const calculatedTotal =
-      calculatedSubtotal + (body.deliveryFee ?? 0);
+      // Validate total amount from client against server-side calculation
+      const calculatedSubtotal = isProductAvailable.reduce(
+        (acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0),
+        0
+      );
+      const calculatedTotal =
+        calculatedSubtotal + (body.deliveryFee ?? 0);
 
-    if (Math.abs(calculatedTotal - (body.totalAmount ?? 0)) > 1) {
+      if (!Number.isFinite(body.deliveryFee) || body.deliveryFee < 0) {
+        return res.status(400).json({
+          success: false,
+          message: "deliveryFee must be a non-negative number",
+        });
+      }
+
+      if (Math.abs(calculatedSubtotal - (body.amount ?? 0)) > 1) {
+        return res.status(400).json({
+          success: false,
+          message: "Subtotal does not match calculated amount",
+          calculatedAmount: calculatedSubtotal,
+          clientAmount: body.amount,
+        });
+      }
+
+      if (Math.abs(calculatedTotal - (body.totalAmount ?? 0)) > 1) {
       return res.status(400).json({
         success: false,
         message:

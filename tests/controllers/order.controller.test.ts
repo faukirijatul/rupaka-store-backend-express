@@ -212,6 +212,58 @@ describe("controllers/order.controller", () => {
         message: "Create Order Failed",
       });
     });
+
+    it("responds 400 when a product quantity is not a positive integer", async () => {
+      const req = createMockRequest({
+        user: { _id: USER_ID },
+        body: buildOrderBody({ products: [{ product: PRODUCT_ID, quantity: -1, size: "M" }] }),
+      });
+      const res = createMockResponse();
+
+      await orderController.createOrder(req, res, jest.fn());
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(getLastJsonBody(res)).toMatchObject({
+        success: false,
+        message: "Each product quantity must be a positive integer",
+      });
+    });
+
+    it("responds 400 when deliveryFee is negative", async () => {
+      mockedProductFindById.mockResolvedValue(buildProduct(10));
+
+      const req = createMockRequest({
+        user: { _id: USER_ID },
+        body: buildOrderBody({ deliveryFee: -5000 }),
+      });
+      const res = createMockResponse();
+
+      await orderController.createOrder(req, res, jest.fn());
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(getLastJsonBody(res)).toMatchObject({
+        success: false,
+        message: "deliveryFee must be a non-negative number",
+      });
+    });
+
+    it("responds 400 when the client subtotal does not match", async () => {
+      mockedProductFindById.mockResolvedValue(buildProduct(10));
+
+      const req = createMockRequest({
+        user: { _id: USER_ID },
+        body: buildOrderBody({ amount: 999999 }),
+      });
+      const res = createMockResponse();
+
+      await orderController.createOrder(req, res, jest.fn());
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(getLastJsonBody(res)).toMatchObject({
+        success: false,
+        message: "Subtotal does not match calculated amount",
+      });
+    });
   });
 
   describe("createStripeOrder", () => {
