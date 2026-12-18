@@ -26,10 +26,14 @@ const signAccessToken = (id = USER_ID, tokenVersion?: number) =>
     { expiresIn: "5m" }
   );
 
-const signRefreshToken = (id = USER_ID) =>
-  jwt.sign({ id }, process.env.JWT_REFRESH_TOKEN_SECRET as string, {
-    expiresIn: "30d",
-  });
+const signRefreshToken = (id = USER_ID, tokenVersion?: number) =>
+  jwt.sign(
+    { id, ...(tokenVersion !== undefined ? { tokenVersion } : {}) },
+    process.env.JWT_REFRESH_TOKEN_SECRET as string,
+    {
+      expiresIn: "30d",
+    }
+  );
 
 describe("middleware/checkAuth", () => {
   it("responds 401 when no auth cookies are present", async () => {
@@ -139,6 +143,25 @@ describe("middleware/checkAuth", () => {
 
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(403);
+  });
+
+  it("responds 403 when the refresh token tokenVersion does not match the user's current tokenVersion", async () => {
+    const user = { _id: USER_ID, role: "user", tokenVersion: 2 };
+    mockedFindById.mockResolvedValue(user);
+
+    const req = createMockRequest({
+      cookies: { refreshToken: signRefreshToken(USER_ID, 1) },
+    });
+    const res = createMockResponse();
+    const next = jest.fn();
+
+    await checkAuth(req, res, next);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(getLastJsonBody(res)).toMatchObject({
+      success: false,
+    });
   });
 
   it("prefers the access token when both cookies are sent", async () => {
