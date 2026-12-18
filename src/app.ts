@@ -36,15 +36,15 @@ const allowedOrigins = (() => {
   }
   const clientUrls =
     process.env.CLIENT_URL !== undefined
-      ? process.env.CLIENT_URL.split(",").map((o) => o.trim()).filter(Boolean)
+      ? process.env.CLIENT_URL.split(",")
+          .map((o) => o.trim())
+          .filter(Boolean)
       : [];
   return clientUrls;
 })();
 
 if (allowedOrigins.length === 0) {
-  console.warn(
-    "⚠️ WARNING: allowedOrigins is empty. CORS will reject all browser requests."
-  );
+  console.warn("⚠️ WARNING: allowedOrigins is empty. CORS will reject all browser requests.");
 }
 
 app.use(
@@ -68,10 +68,7 @@ app.use(
 // the CDN can reuse them briefly without ever serving stale data for long.
 app.use((req, res, next) => {
   if (req.method === "GET" && req.path.startsWith(`${apiVersion}/products`)) {
-    res.setHeader(
-      "Cache-Control",
-      "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
-    );
+    res.setHeader("Cache-Control", "public, max-age=0, s-maxage=60, stale-while-revalidate=300");
   }
   next();
 });

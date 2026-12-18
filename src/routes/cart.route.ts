@@ -11,10 +11,6 @@ router.get("/", checkAuth, cartController.getCart);
 
 router.put("/", checkAuth, cartController.updateCartItem);
 
-router.delete(
-  "/products/:productId/:size",
-  checkAuth,
-  cartController.removeFromCart,
-);
+router.delete("/products/:productId/:size", checkAuth, cartController.removeFromCart);
 
 export default router;

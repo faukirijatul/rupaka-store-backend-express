@@ -5,12 +5,7 @@ import "dotenv/config";
 import Order from "../models/order.model.js";
 import Cart from "../models/cart.model.js";
 import Product from "../models/product.model.js";
-import type {
-  CreateOrderBody,
-  IOrder,
-  OrderStatus,
-  PaymentMethod,
-} from "../types/index.js";
+import type { CreateOrderBody, IOrder, OrderStatus, PaymentMethod } from "../types/index.js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string);
 
@@ -26,12 +21,9 @@ interface AvailabilityResult {
 
 export const validateOrderAmounts = (
   availability: AvailabilityResult[],
-  body: CreateOrderBody,
+  body: CreateOrderBody
 ): { valid: boolean; calculatedSubtotal: number; calculatedTotal: number } => {
-  const calculatedSubtotal = availability.reduce(
-    (acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0),
-    0,
-  );
+  const calculatedSubtotal = availability.reduce((acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0), 0);
   const calculatedTotal = calculatedSubtotal + (body.deliveryFee ?? 0);
 
   if (!Number.isFinite(body.deliveryFee) || body.deliveryFee < 0) {
@@ -47,7 +39,7 @@ export const validateOrderAmounts = (
 };
 
 export const checkProductsAvailability = async (
-  products: CreateOrderBody["products"],
+  products: CreateOrderBody["products"]
 ): Promise<AvailabilityResult[]> => {
   return Promise.all(
     products.map(async (item): Promise<AvailabilityResult> => {
@@ -83,7 +75,7 @@ export const checkProductsAvailability = async (
         quantity: item.quantity,
         price: product.price,
       };
-    }),
+    })
   );
 };
 
@@ -98,36 +90,23 @@ export interface OrderPayload {
   totalAmount: number;
 }
 
-export const buildOrderPayload = (
-  body: CreateOrderBody,
-  availability: AvailabilityResult[],
-): OrderPayload => ({
+export const buildOrderPayload = (body: CreateOrderBody, availability: AvailabilityResult[]): OrderPayload => ({
   products: body.products.map((item) => {
     const pid =
-      typeof item.product === "object" && item.product !== null
-        ? (item.product as { _id: string })._id
-        : item.product;
+      typeof item.product === "object" && item.product !== null ? (item.product as { _id: string })._id : item.product;
     return {
       product: new mongoose.Types.ObjectId(pid),
       quantity: item.quantity,
       size: item.size,
     };
   }),
-  amount: availability.reduce(
-    (acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0),
-    0,
-  ),
+  amount: availability.reduce((acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0), 0),
   deliveryFee: body.deliveryFee ?? 0,
   totalAmount:
-    availability.reduce(
-      (acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0),
-      0,
-    ) + (body.deliveryFee ?? 0),
+    availability.reduce((acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0), 0) + (body.deliveryFee ?? 0),
 });
 
-export const decrementProductStock = async (
-  orderProducts: IOrder["products"],
-) => {
+export const decrementProductStock = async (orderProducts: IOrder["products"]) => {
   await Promise.all(
     orderProducts.map((prod) =>
       Product.findByIdAndUpdate(
@@ -138,24 +117,20 @@ export const decrementProductStock = async (
             sold: prod.quantity ?? 0,
           },
         },
-        { arrayFilters: [{ "size.size": prod.size }], new: true },
-      ),
-    ),
+        { arrayFilters: [{ "size.size": prod.size }], new: true }
+      )
+    )
   );
 };
 
 export const clearUserCart = async (userId: string) => {
-  await Cart.findOneAndUpdate(
-    { user: userId },
-    { $set: { products: [] } },
-    { new: true },
-  );
+  await Cart.findOneAndUpdate({ user: userId }, { $set: { products: [] } }, { new: true });
 };
 
 export const createStripeCheckoutSession = async (
   savedOrderId: mongoose.Types.ObjectId,
   lineItems: Stripe.Checkout.SessionCreateParams.LineItem[],
-  totalAmount: string,
+  totalAmount: string
 ) => {
   return stripe.checkout.sessions.create({
     payment_method_types: ["card"],
@@ -168,11 +143,8 @@ export const createStripeCheckoutSession = async (
 };
 
 export const createCODOrder = async (userId: string, body: CreateOrderBody) => {
-  if (!body.products || body.products.length === 0)
-    throw { status: 400, message: "No products found" };
-  if (
-    !body.products.every((p) => Number.isInteger(p.quantity) && p.quantity >= 1)
-  )
+  if (!body.products || body.products.length === 0) throw { status: 400, message: "No products found" };
+  if (!body.products.every((p) => Number.isInteger(p.quantity) && p.quantity >= 1))
     throw {
       status: 400,
       message: "Each product quantity must be a positive integer",
@@ -188,8 +160,7 @@ export const createCODOrder = async (userId: string, body: CreateOrderBody) => {
     };
 
   const validated = validateOrderAmounts(availability, body);
-  if (!validated.valid)
-    throw { status: 400, message: "Amount validation failed", ...validated };
+  if (!validated.valid) throw { status: 400, message: "Amount validation failed", ...validated };
 
   const payload = buildOrderPayload(body, availability);
 
@@ -215,9 +186,9 @@ export const createCODOrder = async (userId: string, body: CreateOrderBody) => {
             sold: item.quantity ?? 0,
           },
         },
-        { arrayFilters: [{ "size.size": item.size }], new: true },
+        { arrayFilters: [{ "size.size": item.size }], new: true }
       );
-    }),
+    })
   );
 
   const savedOrder = await order.save();
@@ -225,15 +196,9 @@ export const createCODOrder = async (userId: string, body: CreateOrderBody) => {
   return savedOrder;
 };
 
-export const createOnlineOrder = async (
-  userId: string,
-  body: CreateOrderBody,
-) => {
-  if (!body.products || body.products.length === 0)
-    throw { status: 400, message: "No products found" };
-  if (
-    !body.products.every((p) => Number.isInteger(p.quantity) && p.quantity >= 1)
-  )
+export const createOnlineOrder = async (userId: string, body: CreateOrderBody) => {
+  if (!body.products || body.products.length === 0) throw { status: 400, message: "No products found" };
+  if (!body.products.every((p) => Number.isInteger(p.quantity) && p.quantity >= 1))
     throw {
       status: 400,
       message: "Each product quantity must be a positive integer",
@@ -249,8 +214,7 @@ export const createOnlineOrder = async (
     };
 
   const validated = validateOrderAmounts(availability, body);
-  if (!validated.valid)
-    throw { status: 400, message: "Amount validation failed", ...validated };
+  if (!validated.valid) throw { status: 400, message: "Amount validation failed", ...validated };
 
   const payload = buildOrderPayload(body, availability);
 
@@ -268,15 +232,14 @@ export const createOnlineOrder = async (
 
   const savedOrder = await order.save();
 
-  const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] =
-    availability.map((item) => ({
-      price_data: {
-        currency: "idr",
-        product_data: { name: item.name ?? "Product" },
-        unit_amount: (item.price ?? 0) * 100,
-      },
-      quantity: item.quantity ?? 1,
-    }));
+  const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = availability.map((item) => ({
+    price_data: {
+      currency: "idr",
+      product_data: { name: item.name ?? "Product" },
+      unit_amount: (item.price ?? 0) * 100,
+    },
+    quantity: item.quantity ?? 1,
+  }));
   if (body.deliveryFee && body.deliveryFee > 0) {
     lineItems.push({
       price_data: {
@@ -304,17 +267,12 @@ export const createOnlineOrder = async (
   return { order: savedOrder, session };
 };
 
-export const verifyStripePayment = async (
-  userId: string,
-  orderId: string,
-  session_id: string,
-) => {
+export const verifyStripePayment = async (userId: string, orderId: string, session_id: string) => {
   const order = await Order.findById(orderId);
   if (!order) throw { status: 404, message: "Order not found" };
 
   const session = await stripe.checkout.sessions.retrieve(session_id);
-  if (session.payment_status !== "paid")
-    throw { status: 400, message: "Payment not completed or failed" };
+  if (session.payment_status !== "paid") throw { status: 400, message: "Payment not completed or failed" };
 
   const stripeAmountTotal = (session.amount_total ?? 0) / 100;
   if (Math.abs(stripeAmountTotal - order.totalAmount) > 1)
@@ -325,25 +283,14 @@ export const verifyStripePayment = async (
       orderAmount: order.totalAmount,
     };
 
-  const updatedOrder = await Order.findByIdAndUpdate(
-    orderId,
-    { status: "Placed", payment: true },
-    { new: true },
-  );
+  const updatedOrder = await Order.findByIdAndUpdate(orderId, { status: "Placed", payment: true }, { new: true });
   await clearUserCart(userId);
   await decrementProductStock(order.products);
   return updatedOrder;
 };
 
-export const constructWebhookEvent = (
-  rawBody: string | Buffer,
-  sigHeader: string,
-) => {
-  return stripe.webhooks.constructEvent(
-    rawBody,
-    sigHeader,
-    process.env.STRIPE_WEBHOOK_SECRET!,
-  );
+export const constructWebhookEvent = (rawBody: string | Buffer, sigHeader: string) => {
+  return stripe.webhooks.constructEvent(rawBody, sigHeader, process.env.STRIPE_WEBHOOK_SECRET!);
 };
 
 export const handleStripeWebhookEvent = async (event: Stripe.Event) => {
@@ -351,8 +298,7 @@ export const handleStripeWebhookEvent = async (event: Stripe.Event) => {
 
   const session = event.data.object;
   const orderId = session.metadata?.orderId;
-  if (!orderId)
-    throw { status: 400, message: "Order ID not found in session metadata" };
+  if (!orderId) throw { status: 400, message: "Order ID not found in session metadata" };
 
   const order = await Order.findById(orderId);
   if (!order) throw { status: 404, message: "Order not found" };
@@ -363,11 +309,7 @@ export const handleStripeWebhookEvent = async (event: Stripe.Event) => {
       order,
     };
 
-  const updatedOrder = await Order.findByIdAndUpdate(
-    orderId,
-    { status: "Placed", payment: true },
-    { new: true },
-  );
+  const updatedOrder = await Order.findByIdAndUpdate(orderId, { status: "Placed", payment: true }, { new: true });
   await clearUserCart(order.user.toString());
   await decrementProductStock(order.products);
   return {
@@ -396,19 +338,14 @@ export const getUserOrdersService = async (userId: string) => {
 
 export const getAllOrdersService = async (query: Record<string, unknown>) => {
   const page = Math.max(1, parseInt(query.page as string, 10) || 1);
-  const limit = Math.min(
-    Math.max(1, parseInt(query.limit as string, 10) || 10),
-    100,
-  );
+  const limit = Math.min(Math.max(1, parseInt(query.limit as string, 10) || 10), 100);
   const skip = (page - 1) * limit;
 
   const filter: FilterQuery<IOrder> = {};
   if (query.status) filter.status = query.status as OrderStatus;
-  if (query.paymentMethod)
-    filter.paymentMethod = query.paymentMethod as PaymentMethod;
+  if (query.paymentMethod) filter.paymentMethod = query.paymentMethod as PaymentMethod;
   if (query.payment) filter.payment = query.payment === "true";
-  if (query.userId)
-    filter.user = new mongoose.Types.ObjectId(query.userId as string);
+  if (query.userId) filter.user = new mongoose.Types.ObjectId(query.userId as string);
 
   const sort: Record<string, 1 | -1> = {};
   const sortBy = (query.sortBy as string) || "createdAt";
@@ -451,10 +388,7 @@ export const getOrderByIdService = async (orderId: string) => {
   return order;
 };
 
-export const updateOrderStatusService = async (
-  orderId: string,
-  status: OrderStatus,
-) => {
+export const updateOrderStatusService = async (orderId: string, status: OrderStatus) => {
   const validStatuses: OrderStatus[] = [
     "Unpaid",
     "Placed",
@@ -473,11 +407,7 @@ export const updateOrderStatusService = async (
   const order = await Order.findById(orderId);
   if (!order) throw { status: 404, message: "Order not found" };
 
-  const updatedOrder = await Order.findByIdAndUpdate(
-    orderId,
-    { status },
-    { new: true },
-  ).populate({
+  const updatedOrder = await Order.findByIdAndUpdate(orderId, { status }, { new: true }).populate({
     path: "products.product",
     select: { name: 1, price: 1, image: { $slice: 1 } },
   });

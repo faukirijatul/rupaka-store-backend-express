@@ -16,17 +16,12 @@ interface AddProductInput {
   sizes: IProductSize[];
 }
 
-export const addProductService = async (
-  body: AddProductInput,
-  files: Express.Multer.File[],
-) => {
+export const addProductService = async (body: AddProductInput, files: Express.Multer.File[]) => {
   if (files.length === 0) throw { status: 400, message: "Image is required" };
 
   let uploadedImages: UploadApiResponse[] = [];
   try {
-    uploadedImages = await Promise.all(
-      files.map((file) => uploadImage(file, PRODUCT_IMAGE_FOLDER)),
-    );
+    uploadedImages = await Promise.all(files.map((file) => uploadImage(file, PRODUCT_IMAGE_FOLDER)));
 
     const images = uploadedImages.map((upload) => ({
       public_id: upload.public_id,
@@ -37,9 +32,7 @@ export const addProductService = async (
     await product.save();
     return product;
   } catch (error) {
-    await Promise.all(
-      uploadedImages.map((image) => deleteImage(image.public_id)),
-    );
+    await Promise.all(uploadedImages.map((image) => deleteImage(image.public_id)));
     throw error;
   }
 };
@@ -51,31 +44,19 @@ export const getAllProductsService = async (query: Record<string, unknown>) => {
   const sortBy = (query.sortBy as string) || "createdAt";
   const sortOrder = (query.sortOrder as string) || "desc";
   const page = Math.max(1, parseInt(query.page as string, 10));
-  const limit = Math.min(
-    Math.max(1, parseInt(query.limit as string, 10)),
-    MAX_LIMIT,
-  );
+  const limit = Math.min(Math.max(1, parseInt(query.limit as string, 10)), MAX_LIMIT);
   const skip = (page - 1) * limit;
 
   const filter: Record<string, unknown> = {};
 
   if (search) {
-    filter.$or = [
-      { name: { $regex: search, $options: "i" } },
-      { description: { $regex: search, $options: "i" } },
-    ];
+    filter.$or = [{ name: { $regex: search, $options: "i" } }, { description: { $regex: search, $options: "i" } }];
   }
-  if (category)
-    filter.category = Array.isArray(category) ? { $in: category } : category;
-  if (subCategory)
-    filter.subCategory = Array.isArray(subCategory)
-      ? { $in: subCategory }
-      : subCategory;
+  if (category) filter.category = Array.isArray(category) ? { $in: category } : category;
+  if (subCategory) filter.subCategory = Array.isArray(subCategory) ? { $in: subCategory } : subCategory;
 
   const validSortFields = ["price", "sold", "createdAt"];
-  const sanitizedSortBy = validSortFields.includes(sortBy)
-    ? sortBy
-    : "createdAt";
+  const sanitizedSortBy = validSortFields.includes(sortBy) ? sortBy : "createdAt";
   const sort: Record<string, 1 | -1> = {
     [sanitizedSortBy]: sortOrder === "asc" ? 1 : -1,
   };
@@ -138,17 +119,11 @@ interface UpdateProductInput {
   existingImages?: string[];
 }
 
-export const updateProductService = async (
-  id: string,
-  body: UpdateProductInput,
-  files: Express.Multer.File[],
-) => {
+export const updateProductService = async (id: string, body: UpdateProductInput, files: Express.Multer.File[]) => {
   const product = await Product.findById(id);
   if (!product) throw { status: 404, message: "Product not found" };
 
-  const newImageUploads = await Promise.all(
-    files.map((file) => uploadImage(file, PRODUCT_IMAGE_FOLDER)),
-  );
+  const newImageUploads = await Promise.all(files.map((file) => uploadImage(file, PRODUCT_IMAGE_FOLDER)));
   const newImages = newImageUploads.map((upload) => ({
     public_id: upload.public_id,
     url: upload.secure_url,
@@ -156,9 +131,7 @@ export const updateProductService = async (
   const newImagePublicIds = newImageUploads.map((upload) => upload.public_id);
 
   const existingImages = body.existingImages ?? [];
-  const imagesToDelete = product.image.filter(
-    (img) => !existingImages.includes(img.public_id),
-  );
+  const imagesToDelete = product.image.filter((img) => !existingImages.includes(img.public_id));
   await Promise.all(imagesToDelete.map((img) => deleteImage(img.public_id)));
 
   product.name = body.name || product.name;
@@ -176,9 +149,7 @@ export const updateProductService = async (
     product.image = [...keptImages, ...newImages];
     await product.save();
   } catch (error) {
-    await Promise.all(
-      newImagePublicIds.map((publicId) => deleteImage(publicId)),
-    );
+    await Promise.all(newImagePublicIds.map((publicId) => deleteImage(publicId)));
     throw error;
   }
 

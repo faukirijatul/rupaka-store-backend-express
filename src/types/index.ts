@@ -59,14 +59,7 @@ export interface IDeliveryData {
   country?: string;
 }
 
-export type OrderStatus =
-  | "Unpaid"
-  | "Placed"
-  | "Processing"
-  | "Shipped"
-  | "Delivered"
-  | "Cancelled"
-  | "Returned";
+export type OrderStatus = "Unpaid" | "Placed" | "Processing" | "Shipped" | "Delivered" | "Cancelled" | "Returned";
 
 export type PaymentMethod = "cod" | "online";
 

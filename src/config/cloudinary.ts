@@ -9,33 +9,25 @@ cloudinary.config({
   secure: true,
 });
 
-export const uploadImage = async (
-  file: Express.Multer.File,
-  folder: string,
-): Promise<UploadApiResponse> => {
+export const uploadImage = async (file: Express.Multer.File, folder: string): Promise<UploadApiResponse> => {
   const base64 = file.buffer.toString("base64");
   const format = file.mimetype.split("/")[1];
 
-  return await cloudinary.uploader.upload(
-    `data:image/${format};base64,${base64}`,
-    {
-      folder,
-      transformation: [
-        {
-          width: 500,
-          height: 500,
-          crop: "pad",
-          background: "white",
-        },
-        { quality: "auto" },
-        { fetch_format: "auto" },
-      ],
-    },
-  );
+  return await cloudinary.uploader.upload(`data:image/${format};base64,${base64}`, {
+    folder,
+    transformation: [
+      {
+        width: 500,
+        height: 500,
+        crop: "pad",
+        background: "white",
+      },
+      { quality: "auto" },
+      { fetch_format: "auto" },
+    ],
+  });
 };
 
-export const deleteImage = async (
-  public_id: string,
-): Promise<DeleteApiResponse> => {
+export const deleteImage = async (public_id: string): Promise<DeleteApiResponse> => {
   return await cloudinary.uploader.destroy(public_id);
 };

@@ -37,15 +37,11 @@ export const addToCartService = async (userId: string, body: AddToCartBody) => {
   if (!product) throw { status: 404, message: "Product not found" };
 
   const sizeObj = product.sizes.find((s) => s.size === size);
-  if (!sizeObj)
-    throw { status: 400, message: "Size not available for this product" };
-  if (sizeObj.quantity < quantity)
-    throw { status: 400, message: "Not enough quantity available" };
+  if (!sizeObj) throw { status: 400, message: "Size not available for this product" };
+  if (sizeObj.quantity < quantity) throw { status: 400, message: "Not enough quantity available" };
 
   const cart = await getOrCreateCart(userId);
-  const existingIndex = cart.products.findIndex(
-    (p) => p.product.toString() === productId && p.size === size,
-  );
+  const existingIndex = cart.products.findIndex((p) => p.product.toString() === productId && p.size === size);
   if (existingIndex !== -1) {
     cart.products[existingIndex].quantity += quantity;
   } else {
@@ -63,10 +59,9 @@ export const addToCartService = async (userId: string, body: AddToCartBody) => {
 
 export const bulkAddToCartService = async (
   userId: string,
-  products: Array<{ productId: string; size: string; quantity: number }>,
+  products: Array<{ productId: string; size: string; quantity: number }>
 ) => {
-  if (!Array.isArray(products) || products.length === 0)
-    throw { status: 400, message: "Products array is required" };
+  if (!Array.isArray(products) || products.length === 0) throw { status: 400, message: "Products array is required" };
 
   const cart = await getOrCreateCart(userId);
 
@@ -79,7 +74,7 @@ export const bulkAddToCartService = async (
     if (!sizeObj || sizeObj.quantity < quantity) continue;
 
     const existingIndex = cart.products.findIndex(
-      (p) => p.product.toString() === product._id.toString() && p.size === size,
+      (p) => p.product.toString() === product._id.toString() && p.size === size
     );
     if (existingIndex !== -1) {
       cart.products[existingIndex].quantity += quantity;
@@ -106,12 +101,7 @@ export const getCartService = async (userId: string) => {
   return { success: true, cart };
 };
 
-export const updateCartItemService = async (
-  userId: string,
-  productId: string,
-  size: string,
-  quantity: number,
-) => {
+export const updateCartItemService = async (userId: string, productId: string, size: string, quantity: number) => {
   if (!productId || !size || !quantity)
     throw {
       status: 400,
@@ -121,11 +111,8 @@ export const updateCartItemService = async (
   const cart = await Cart.findOne({ user: userId });
   if (!cart) throw { status: 404, message: "Cart not found" };
 
-  const productIndex = cart.products.findIndex(
-    (p) => p.product.toString() === productId && p.size === size,
-  );
-  if (productIndex === -1)
-    throw { status: 404, message: "Product not found in cart" };
+  const productIndex = cart.products.findIndex((p) => p.product.toString() === productId && p.size === size);
+  if (productIndex === -1) throw { status: 404, message: "Product not found in cart" };
 
   if (quantity <= 0) {
     cart.products.splice(productIndex, 1);
@@ -134,8 +121,7 @@ export const updateCartItemService = async (
     if (!product) throw { status: 404, message: "Product not found" };
 
     const sizeObj = product.sizes.find((s) => s.size === size);
-    if (!sizeObj || sizeObj.quantity < quantity)
-      throw { status: 400, message: "Not enough quantity available" };
+    if (!sizeObj || sizeObj.quantity < quantity) throw { status: 400, message: "Not enough quantity available" };
 
     cart.products[productIndex].quantity = quantity;
   }
@@ -145,22 +131,14 @@ export const updateCartItemService = async (
   return { success: true, message: "Cart updated", cart: updatedCart };
 };
 
-export const removeFromCartService = async (
-  userId: string,
-  productId: string,
-  size: string,
-) => {
-  if (!productId || !size)
-    throw { status: 400, message: "Product ID and size are required" };
+export const removeFromCartService = async (userId: string, productId: string, size: string) => {
+  if (!productId || !size) throw { status: 400, message: "Product ID and size are required" };
 
   const cart = await Cart.findOne({ user: userId });
   if (!cart) throw { status: 404, message: "Cart not found" };
 
-  const productIndex = cart.products.findIndex(
-    (p) => p.product.toString() === productId && p.size === size,
-  );
-  if (productIndex === -1)
-    throw { status: 404, message: "Product not found in cart" };
+  const productIndex = cart.products.findIndex((p) => p.product.toString() === productId && p.size === size);
+  if (productIndex === -1) throw { status: 404, message: "Product not found in cart" };
 
   cart.products.splice(productIndex, 1);
   await cart.save();

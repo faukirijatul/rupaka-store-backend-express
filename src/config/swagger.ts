@@ -26,20 +26,14 @@ export const swaggerSpec = {
       "REST API for the Rupaka e-commerce store. Authentication uses the `token` and `refreshToken` cookies set on login.",
   },
   servers: [{ url: "/api/v1", description: "Current server" }],
-  tags: [
-    { name: "Users" },
-    { name: "Products" },
-    { name: "Cart" },
-    { name: "Orders" },
-  ],
+  tags: [{ name: "Users" }, { name: "Products" }, { name: "Cart" }, { name: "Orders" }],
   components: {
     securitySchemes: {
       cookieAuth: {
         type: "apiKey",
         in: "cookie",
         name: "token",
-        description:
-          "Falls back to the `refreshToken` cookie when `token` is expired.",
+        description: "Falls back to the `refreshToken` cookie when `token` is expired.",
       },
     },
     schemas: {
@@ -57,15 +51,7 @@ export const swaggerSpec = {
       Role: { type: "string", enum: ["user", "admin"] },
       OrderStatus: {
         type: "string",
-        enum: [
-          "Unpaid",
-          "Placed",
-          "Processing",
-          "Shipped",
-          "Delivered",
-          "Cancelled",
-          "Returned",
-        ],
+        enum: ["Unpaid", "Placed", "Processing", "Shipped", "Delivered", "Cancelled", "Returned"],
       },
       PaymentMethod: { type: "string", enum: ["cod", "online"] },
       User: {
@@ -201,14 +187,7 @@ export const swaggerSpec = {
       },
       OrderCreateRequest: {
         type: "object",
-        required: [
-          "paymentMethod",
-          "products",
-          "amount",
-          "deliveryFee",
-          "totalAmount",
-          "deliveryData",
-        ],
+        required: ["paymentMethod", "products", "amount", "deliveryFee", "totalAmount", "deliveryData"],
         properties: {
           paymentMethod: { $ref: "#/components/schemas/PaymentMethod" },
           products: {
@@ -282,9 +261,7 @@ export const swaggerSpec = {
               user: { $ref: "#/components/schemas/User" },
             },
           }),
-          "400": errorResponse(
-            "Duplicate email, invalid email, or password shorter than 8 characters",
-          ),
+          "400": errorResponse("Duplicate email, invalid email, or password shorter than 8 characters"),
           "500": errorResponse("Register failed"),
         },
       },
@@ -310,17 +287,14 @@ export const swaggerSpec = {
           },
         },
         responses: {
-          "200": jsonResponse(
-            "Login successful; `token` and `refreshToken` cookies are set",
-            {
-              type: "object",
-              properties: {
-                success: { type: "boolean" },
-                message: { type: "string", example: "Login successful" },
-                user: { $ref: "#/components/schemas/User" },
-              },
+          "200": jsonResponse("Login successful; `token` and `refreshToken` cookies are set", {
+            type: "object",
+            properties: {
+              success: { type: "boolean" },
+              message: { type: "string", example: "Login successful" },
+              user: { $ref: "#/components/schemas/User" },
             },
-          ),
+          }),
           "400": errorResponse("Invalid email or password"),
           "500": errorResponse("Login failed"),
         },
@@ -350,8 +324,7 @@ export const swaggerSpec = {
       put: {
         tags: ["Users"],
         summary: "Update own profile",
-        description:
-          "All fields are optional. Sending no recognised field returns 400.",
+        description: "All fields are optional. Sending no recognised field returns 400.",
         security: authRefs,
         requestBody: {
           required: true,
@@ -479,15 +452,7 @@ export const swaggerSpec = {
             "multipart/form-data": {
               schema: {
                 type: "object",
-                required: [
-                  "name",
-                  "description",
-                  "price",
-                  "category",
-                  "subCategory",
-                  "sizes",
-                  "images",
-                ],
+                required: ["name", "description", "price", "category", "subCategory", "sizes", "images"],
                 properties: {
                   name: { type: "string" },
                   description: { type: "string" },
@@ -530,9 +495,7 @@ export const swaggerSpec = {
       },
     },
     "/products/{id}": {
-      parameters: [
-        { name: "id", in: "path", required: true, schema: { type: "string" } },
-      ],
+      parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
       get: {
         tags: ["Products"],
         summary: "Get product details",
@@ -547,9 +510,7 @@ export const swaggerSpec = {
             },
           }),
           "404": errorResponse("Product not found"),
-          "500": errorResponse(
-            "Server error (also returned for a malformed ObjectId)",
-          ),
+          "500": errorResponse("Server error (also returned for a malformed ObjectId)"),
         },
       },
       put: {
@@ -628,16 +589,13 @@ export const swaggerSpec = {
         summary: "Get the current user's cart",
         security: authRefs,
         responses: {
-          "200": jsonResponse(
-            "Cart (`cart.products` is empty when no cart exists yet)",
-            {
-              type: "object",
-              properties: {
-                success: { type: "boolean" },
-                cart: { $ref: "#/components/schemas/Cart" },
-              },
+          "200": jsonResponse("Cart (`cart.products` is empty when no cart exists yet)", {
+            type: "object",
+            properties: {
+              success: { type: "boolean" },
+              cart: { $ref: "#/components/schemas/Cart" },
             },
-          ),
+          }),
           "401": errorResponse("Unauthorized"),
           "500": errorResponse("Get cart failed"),
         },
@@ -645,8 +603,7 @@ export const swaggerSpec = {
       post: {
         tags: ["Cart"],
         summary: "Add item(s) to the cart",
-        description:
-          'Use `action: "add"` for a single item or `action: "bulk-add"` for multiple items.',
+        description: 'Use `action: "add"` for a single item or `action: "bulk-add"` for multiple items.',
         security: authRefs,
         requestBody: {
           required: true,
@@ -687,9 +644,7 @@ export const swaggerSpec = {
               cart: { $ref: "#/components/schemas/Cart" },
             },
           }),
-          "400": errorResponse(
-            "Missing fields, size not available, or not enough stock",
-          ),
+          "400": errorResponse("Missing fields, size not available, or not enough stock"),
           "401": errorResponse("Unauthorized"),
           "404": errorResponse("Product not found"),
           "500": errorResponse("Failed add to cart"),
@@ -792,8 +747,7 @@ export const swaggerSpec = {
             name: "status",
             in: "query",
             schema: { type: "string" },
-            description:
-              "Filter by status (Unpaid, Placed, Processing, Shipped, Delivered, Cancelled, Returned)",
+            description: "Filter by status (Unpaid, Placed, Processing, Shipped, Delivered, Cancelled, Returned)",
           },
           {
             name: "paymentMethod",
@@ -896,9 +850,7 @@ export const swaggerSpec = {
               order: { $ref: "#/components/schemas/Order" },
             },
           }),
-          "400": errorResponse(
-            "Wrong payment method, no products, or unavailable products",
-          ),
+          "400": errorResponse("Wrong payment method, no products, or unavailable products"),
           "401": errorResponse("Unauthorized"),
           "500": errorResponse("Create order failed"),
         },
@@ -928,8 +880,7 @@ export const swaggerSpec = {
             name: "status",
             in: "query",
             schema: { type: "string" },
-            description:
-              "Filter by status (Unpaid, Placed, Processing, Shipped, Delivered, Cancelled, Returned)",
+            description: "Filter by status (Unpaid, Placed, Processing, Shipped, Delivered, Cancelled, Returned)",
           },
           {
             name: "paymentMethod",
@@ -1100,8 +1051,7 @@ export const swaggerSpec = {
               database: {
                 type: "string",
                 example: "connected",
-                description:
-                  "disconnected | connected | connecting | disconnecting",
+                description: "disconnected | connected | connecting | disconnecting",
               },
               uptime: {
                 type: "number",
