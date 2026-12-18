@@ -27,14 +27,14 @@ export const createMockResponse = (): MockResponse => {
 /** Express request mock with empty cookies/body/params/query by default. */
 export const createMockRequest = (
   overrides: Record<string, unknown> = {}
-): Request =>
+): Request & Record<string, unknown> =>
   ({
     cookies: {},
     body: {},
     params: {},
     query: {},
     ...overrides,
-  } as unknown as Request);
+  } as unknown as Request & Record<string, unknown>);
 
 /** Reads the body passed to the last `res.json()` call. */
 export const getLastJsonBody = <T = Record<string, unknown>>(
