@@ -19,7 +19,23 @@ interface BulkAddToCartBody {
   }>;
 }
 
-// add single product to cart
+// Create cart item — dispatched by action field in body
+export const createCartItem: RequestHandler = async (req, res, next) => {
+  const { action } = req.body as { action?: string };
+
+  if (action === "bulk-add") {
+    return bulkAddToCart(req, res, next);
+  }
+  if (action === "add" || action === undefined) {
+    return addToCart(req, res, next);
+  }
+
+  return res.status(400).json({
+    success: false,
+    message: "Invalid cart action. Use 'add' or 'bulk-add'",
+  });
+};
+
 export const addToCart: RequestHandler = async (req, res) => {
   try {
     const userId = req.user!._id;
@@ -33,6 +49,7 @@ export const addToCart: RequestHandler = async (req, res) => {
     }
 
     const product = await Product.findById(productId);
+
     if (!product) {
       return res
         .status(404)
@@ -72,7 +89,8 @@ export const addToCart: RequestHandler = async (req, res) => {
     } else {
       // Check if product with same size already exists in cart
       const existingProductIndex = cart.products.findIndex(
-        (p) => p.product.toString() === productId && p.size === size
+        (p) =>
+          p.product.toString() === productId && p.size === size
       );
 
       if (existingProductIndex !== -1) {
@@ -185,7 +203,7 @@ export const bulkAddToCart: RequestHandler = async (req, res) => {
   }
 };
 
-// get cart
+// Get cart
 export const getCart: RequestHandler = async (req, res) => {
   try {
     const userId = req.user!._id;
@@ -214,7 +232,14 @@ export const getCart: RequestHandler = async (req, res) => {
 export const updateCartItem: RequestHandler = async (req, res) => {
   try {
     const userId = req.user!._id;
-    const { productId, size, quantity } = req.body as AddToCartBody;
+    const { action, productId, size, quantity } = req.body as AddToCartBody & { action?: string };
+
+    if (action !== "update" && action !== undefined) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid cart action. Use 'update'",
+      });
+    }
 
     if (!productId || !size || !quantity) {
       return res.status(400).json({
@@ -343,4 +368,3 @@ export const removeFromCart: RequestHandler = async (req, res) => {
     });
   }
 };
-

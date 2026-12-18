@@ -109,10 +109,10 @@ beforeEach(() => {
 
 describe("controllers/order.controller", () => {
   describe("createOrder (COD)", () => {
-    it("responds 400 when the payment method is not cod", async () => {
+    it("responds 400 when the payment method is invalid", async () => {
       const req = createMockRequest({
         user: { _id: USER_ID },
-        body: buildOrderBody({ paymentMethod: "online" }),
+        body: buildOrderBody({ paymentMethod: "paypal" }),
       });
       const res = createMockResponse();
 
@@ -121,7 +121,7 @@ describe("controllers/order.controller", () => {
       expect(res.status).toHaveBeenCalledWith(400);
       expect(getLastJsonBody(res)).toMatchObject({
         success: false,
-        message: expect.stringContaining("only for COD orders"),
+        message: "Invalid paymentMethod. Use 'cod' or 'online'",
       });
     });
 

@@ -6,10 +6,10 @@ import { authLimiter } from "../middleware/rate-limit.js";
 
 const router = express.Router();
 
-router.post("/register", authLimiter, userController.register);
-router.post("/login", authLimiter, userController.login);
-router.get("/me", checkAuth, userController.getUserProfile);
-router.put("/profile", checkAuth, userController.updateUser);
-router.delete("/logout", checkAuth, userController.logout);
+router.post("/auth/register", authLimiter, userController.register);
+router.post("/auth/login", authLimiter, userController.login);
+router.post("/auth/logout", checkAuth, userController.logout);
+router.get("/users/me", checkAuth, userController.getUserProfile);
+router.put("/users/profile", checkAuth, userController.updateUser);
 
 export default router;

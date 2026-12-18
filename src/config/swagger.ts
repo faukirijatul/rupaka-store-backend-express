@@ -215,7 +215,7 @@ export const swaggerSpec = {
     },
   },
   paths: {
-    "/users/register": {
+    "/auth/register": {
       post: {
         tags: ["Users"],
         summary: "Create an account",
@@ -250,7 +250,7 @@ export const swaggerSpec = {
         },
       },
     },
-    "/users/login": {
+    "/auth/login": {
       post: {
         tags: ["Users"],
         summary: "Authenticate and set auth cookies",
@@ -340,8 +340,8 @@ export const swaggerSpec = {
         },
       },
     },
-    "/users/logout": {
-      delete: {
+    "/auth/logout": {
+      post: {
         tags: ["Users"],
         summary: "Clear auth cookies",
         security: authRefs,
@@ -561,11 +561,10 @@ export const swaggerSpec = {
           "500": errorResponse("Get cart failed"),
         },
       },
-    },
-    "/cart/add": {
       post: {
         tags: ["Cart"],
-        summary: "Add one item to the cart",
+        summary: "Add item(s) to the cart",
+        description: "Use `action: \"add\"` for a single item or `action: \"bulk-add\"` for multiple items.",
         security: authRefs,
         requestBody: {
           required: true,
@@ -573,11 +572,25 @@ export const swaggerSpec = {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["productId", "size", "quantity"],
+                required: ["action"],
                 properties: {
+                  action: { type: "string", enum: ["add", "bulk-add"] },
                   productId: { type: "string" },
                   size: { type: "string", example: "M" },
                   quantity: { type: "integer", example: 2 },
+                  products: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      required: ["productId", "size", "quantity"],
+                      properties: {
+                        productId: { type: "string" },
+                        name: { type: "string" },
+                        size: { type: "string" },
+                        quantity: { type: "integer" },
+                      },
+                    },
+                  },
                 },
               },
             },
@@ -598,61 +611,10 @@ export const swaggerSpec = {
           "500": errorResponse("Failed add to cart"),
         },
       },
-    },
-    "/cart/bulk-add": {
-      post: {
-        tags: ["Cart"],
-        summary: "Merge several items into the cart",
-        description:
-          "Invalid entries (deleted product, missing size, insufficient stock) are skipped silently. `name` is ignored by the server.",
-        security: authRefs,
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                required: ["products"],
-                properties: {
-                  products: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      required: ["productId", "size", "quantity"],
-                      properties: {
-                        productId: { type: "string" },
-                        name: { type: "string" },
-                        size: { type: "string" },
-                        quantity: { type: "integer" },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          "200": jsonResponse("Products merged", {
-            type: "object",
-            properties: {
-              success: { type: "boolean" },
-              message: { type: "string", example: "Products added to cart" },
-              cart: { $ref: "#/components/schemas/Cart" },
-            },
-          }),
-          "400": errorResponse("Products array is required"),
-          "401": errorResponse("Unauthorized"),
-          "500": errorResponse("Failed to add products to cart"),
-        },
-      },
-    },
-    "/cart/update": {
       put: {
         tags: ["Cart"],
         summary: "Set a line item's quantity",
-        description:
-          "`quantity` must be greater than 0. To remove a line, use `DELETE /cart/remove/{productId}/{size}`.",
+        description: "`quantity` must be greater than 0. To remove a line, use `DELETE /cart/products/{productId}/{size}`.",
         security: authRefs,
         requestBody: {
           required: true,
@@ -660,8 +622,9 @@ export const swaggerSpec = {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["productId", "size", "quantity"],
+                required: ["action", "productId", "size", "quantity"],
                 properties: {
+                  action: { type: "string", enum: ["update"] },
                   productId: { type: "string" },
                   size: { type: "string" },
                   quantity: { type: "integer", minimum: 1 },
@@ -686,7 +649,7 @@ export const swaggerSpec = {
         },
       },
     },
-    "/cart/remove/{productId}/{size}": {
+    "/cart/products/{productId}/{size}": {
       delete: {
         tags: ["Cart"],
         summary: "Remove one line item from the cart",
@@ -710,12 +673,30 @@ export const swaggerSpec = {
         },
       },
     },
-    "/order/cod": {
+    "/order/orders": {
+      get: {
+        tags: ["Orders"],
+        summary: "List the current user's orders",
+        description: "Newest first, with products populated.",
+        security: authRefs,
+        responses: {
+          "200": jsonResponse("Orders (may be empty)", {
+            type: "object",
+            properties: {
+              success: { type: "boolean" },
+              message: { type: "string" },
+              count: { type: "integer" },
+              orders: { type: "array", items: { $ref: "#/components/schemas/Order" } },
+            },
+          }),
+          "401": errorResponse("Unauthorized"),
+          "500": errorResponse("Failed to retrieve orders"),
+        },
+      },
       post: {
         tags: ["Orders"],
-        summary: "Place a Cash on Delivery order",
-        description:
-          "Requires `paymentMethod: \"cod\"`. Decrements stock, increments `sold`, creates the order as `Placed`, and empties the cart.",
+        summary: "Create an order",
+        description: "Place a new order. Use `paymentMethod: \"cod\"` for COD or `paymentMethod: \"online\"` for Stripe checkout.",
         security: authRefs,
         requestBody: {
           required: true,
@@ -735,33 +716,6 @@ export const swaggerSpec = {
           "400": errorResponse("Wrong payment method, no products, or unavailable products"),
           "401": errorResponse("Unauthorized"),
           "500": errorResponse("Create order failed"),
-        },
-      },
-    },
-    "/order/stripe": {
-      post: {
-        tags: ["Orders"],
-        summary: "Create a Stripe Checkout session for an online payment",
-        description:
-          "Requires `paymentMethod: \"online\"`. Creates the order as `Unpaid` and returns the hosted Stripe checkout URL. Stock is not decremented on this path.",
-        security: authRefs,
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": { schema: { $ref: "#/components/schemas/OrderCreateRequest" } },
-          },
-        },
-        responses: {
-          "200": jsonResponse("Checkout session created", {
-            type: "object",
-            properties: {
-              success: { type: "boolean" },
-              message: { type: "string", example: "Stripe checkout session created" },
-              url: { type: "string", format: "uri" },
-            },
-          }),
-          "400": errorResponse("Wrong payment method, no products, or unavailable products"),
-          "401": errorResponse("Unauthorized"),
         },
       },
     },
@@ -800,60 +754,6 @@ export const swaggerSpec = {
           "401": errorResponse("Unauthorized"),
           "404": errorResponse("Order not found"),
           "500": errorResponse("Stripe verify failed"),
-        },
-      },
-    },
-    "/order/user-orders": {
-      get: {
-        tags: ["Orders"],
-        summary: "List the current user's orders",
-        description: "Newest first, with products populated.",
-        security: authRefs,
-        responses: {
-          "200": jsonResponse("Orders (may be empty)", {
-            type: "object",
-            properties: {
-              success: { type: "boolean" },
-              message: { type: "string" },
-              count: { type: "integer" },
-              orders: { type: "array", items: { $ref: "#/components/schemas/Order" } },
-            },
-          }),
-          "401": errorResponse("Unauthorized"),
-          "500": errorResponse("Failed to retrieve orders"),
-        },
-      },
-    },
-    "/order": {
-      get: {
-        tags: ["Orders"],
-        summary: "List all orders (admin listing)",
-        security: authRefs,
-        parameters: [
-          { name: "page", in: "query", schema: { type: "integer", default: 1 } },
-          { name: "limit", in: "query", schema: { type: "integer", default: 10 } },
-          { name: "status", in: "query", schema: { $ref: "#/components/schemas/OrderStatus" } },
-          { name: "paymentMethod", in: "query", schema: { $ref: "#/components/schemas/PaymentMethod" } },
-          { name: "payment", in: "query", schema: { type: "string", enum: ["true", "false"] } },
-          { name: "userId", in: "query", schema: { type: "string" }, description: "Buyer ObjectId" },
-          { name: "sortBy", in: "query", schema: { type: "string", default: "createdAt" } },
-          { name: "sortOrder", in: "query", schema: { type: "string", enum: ["asc", "desc"], default: "desc" } },
-        ],
-        responses: {
-          "200": jsonResponse("Orders page", {
-            type: "object",
-            properties: {
-              success: { type: "boolean" },
-              total: { type: "integer" },
-              page: { type: "integer" },
-              pages: { type: "integer" },
-              limit: { type: "integer" },
-              count: { type: "integer" },
-              orders: { type: "array", items: { $ref: "#/components/schemas/Order" } },
-            },
-          }),
-          "401": errorResponse("Unauthorized"),
-          "500": errorResponse("Failed to retrieve orders"),
         },
       },
     },

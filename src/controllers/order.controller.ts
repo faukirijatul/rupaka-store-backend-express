@@ -88,101 +88,212 @@ export const createOrder: RequestHandler = async (req, res) => {
     const userId = req.user!._id;
     const body = req.body as CreateOrderBody;
 
-    if (body.paymentMethod !== "cod") {
+    if (!body.paymentMethod) {
       return res.status(400).json({
         success: false,
-        message:
-          "This endpoint is only for COD orders. Please use the appropriate endpoint for other payment methods.",
+        message: "paymentMethod is required (cod or online)",
       });
     }
 
-    if (!body.products || body.products.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: "No products found",
-      });
-    }
+    if (body.paymentMethod === "cod") {
+      // COD logic (same as original createOrder)
+      if (!body.products || body.products.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: "No products found",
+        });
+      }
 
-    const isProductAvailable = await checkProductsAvailability(body.products);
+      const isProductAvailable = await checkProductsAvailability(body.products);
 
-    const unavailableProducts = isProductAvailable.filter((p) => !p.available);
-    if (unavailableProducts.length > 0) {
-      return res.status(400).json({
-        success: false,
-        message: "Some products are not available",
-        unavailableProducts,
-      });
-    }
+      const unavailableProducts = isProductAvailable.filter((p) => !p.available);
+      if (unavailableProducts.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Some products are not available",
+          unavailableProducts,
+        });
+      }
 
-    // Validate total amount from client against server-side calculation
-    const calculatedSubtotal = isProductAvailable.reduce(
-      (acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0),
-      0
-    );
-    const calculatedTotal =
-      calculatedSubtotal + (body.deliveryFee ?? 0);
+      // Validate total amount from client against server-side calculation
+      const calculatedSubtotal = isProductAvailable.reduce(
+        (acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0),
+        0
+      );
+      const calculatedTotal =
+        calculatedSubtotal + (body.deliveryFee ?? 0);
 
-    if (Math.abs(calculatedTotal - (body.totalAmount ?? 0)) > 1) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "Total amount does not match calculated amount from products",
-        calculatedAmount: calculatedTotal,
-        clientAmount: body.totalAmount,
-      });
-    }
+      if (Math.abs(calculatedTotal - (body.totalAmount ?? 0)) > 1) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Total amount does not match calculated amount from products",
+          calculatedAmount: calculatedTotal,
+          clientAmount: body.totalAmount,
+        });
+      }
 
-    // Update product quantities and sold count
-    await Promise.all(
-      isProductAvailable.map(async (item) => {
-        await Product.findByIdAndUpdate(
-          item.productId,
-          {
-            $inc: {
-              "sizes.$[size].quantity": -(item.quantity ?? 0),
-              sold: item.quantity ?? 0,
+      // Update product quantities and sold count
+      await Promise.all(
+        isProductAvailable.map(async (item) => {
+          await Product.findByIdAndUpdate(
+            item.productId,
+            {
+              $inc: {
+                "sizes.$[size].quantity": -(item.quantity ?? 0),
+                sold: item.quantity ?? 0,
+              },
             },
+            {
+              arrayFilters: [{ "size.size": item.size }],
+              new: true,
+            }
+          );
+        })
+      );
+
+      const products = body.products.map((item) => ({
+        product: new mongoose.Types.ObjectId(item.product),
+        quantity: item.quantity,
+        size: item.size,
+      }));
+
+      // Create a new order with server-verified amounts
+      const order = new Order({
+        user: userId,
+        products,
+        amount: calculatedSubtotal,
+        deliveryFee: body.deliveryFee ?? 0,
+        totalAmount: calculatedTotal,
+        deliveryData: body.deliveryData,
+        paymentMethod: body.paymentMethod,
+        payment: false,
+        status: "Placed",
+      });
+
+      const savedOrder = await order.save();
+
+      await Cart.findOneAndUpdate(
+        { user: userId },
+        { $set: { products: [] } },
+        { new: true }
+      );
+
+      res.status(201).json({
+        success: true,
+        message: "Order created successfully",
+        order: savedOrder,
+      });
+    } else if (body.paymentMethod === "online") {
+      // Stripe logic (same as original createStripeOrder)
+      if (!body.products || body.products.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: "No products found",
+        });
+      }
+
+      const isProductAvailable = await checkProductsAvailability(body.products);
+
+      const unavailableProducts = isProductAvailable.filter((p) => !p.available);
+      if (unavailableProducts.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Some products are not available",
+          unavailableProducts,
+        });
+      }
+
+      // Validate total amount from client against server-side calculation
+      const calculatedSubtotal = isProductAvailable.reduce(
+        (acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0),
+        0
+      );
+      const calculatedTotal =
+        calculatedSubtotal + (body.deliveryFee ?? 0);
+
+      if (Math.abs(calculatedTotal - (body.totalAmount ?? 0)) > 1) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Total amount does not match calculated amount from products",
+          calculatedAmount: calculatedTotal,
+          clientAmount: body.totalAmount,
+        });
+      }
+
+      const products = body.products.map((item) => ({
+        product: new mongoose.Types.ObjectId(item.product),
+        quantity: item.quantity,
+        size: item.size,
+      }));
+
+      // Create a new order with server-verified amounts
+      const order = new Order({
+        user: userId,
+        products,
+        amount: calculatedSubtotal,
+        deliveryFee: body.deliveryFee ?? 0,
+        totalAmount: calculatedTotal,
+        deliveryData: body.deliveryData,
+        paymentMethod: body.paymentMethod,
+        payment: false,
+        status: "Unpaid",
+      });
+
+      const savedOrder = await order.save();
+
+      // Calculate total amount for Stripe
+      const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] =
+        isProductAvailable.map((item) => ({
+          price_data: {
+            currency: "idr",
+            product_data: {
+              name: item.name ?? "Product",
+            },
+            unit_amount: (item.price ?? 0) * 100,
           },
-          {
-            arrayFilters: [{ "size.size": item.size }],
-            new: true,
-          }
-        );
-      })
-    );
+          quantity: item.quantity ?? 1,
+        }));
 
-    const products = body.products.map((item) => ({
-      product: new mongoose.Types.ObjectId(item.product),
-      quantity: item.quantity,
-      size: item.size,
-    }));
+      if (body.deliveryFee && body.deliveryFee > 0) {
+        lineItems.push({
+          price_data: {
+            currency: "idr",
+            product_data: {
+              name: "Delivery Fee",
+            },
+            unit_amount: body.deliveryFee * 100,
+          },
+          quantity: 1,
+        });
+      }
 
-    // Create a new order with server-verified amounts
-    const order = new Order({
-      user: userId,
-      products,
-      amount: calculatedSubtotal,
-      deliveryFee: body.deliveryFee ?? 0,
-      totalAmount: calculatedTotal,
-      deliveryData: body.deliveryData,
-      paymentMethod: body.paymentMethod,
-      payment: false,
-      status: "Placed",
-    });
+      // Create Stripe Checkout Session
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ["card"],
+        line_items: lineItems,
+        mode: "payment",
+        success_url: `${process.env.ORIGIN}/success?orderId=${savedOrder._id}&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${process.env.ORIGIN}/cart`,
+        metadata: {
+          userId: userId.toString(),
+          totalAmount: String(body.totalAmount),
+          orderId: savedOrder._id.toString(),
+        },
+      });
 
-    const savedOrder = await order.save();
-
-    await Cart.findOneAndUpdate(
-      { user: userId },
-      { $set: { products: [] } },
-      { new: true }
-    );
-
-    res.status(201).json({
-      success: true,
-      message: "Order created successfully",
-      order: savedOrder,
-    });
+      res.status(200).json({
+        success: true,
+        message: "Stripe checkout session created",
+        url: session.url,
+      });
+    } else {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid paymentMethod. Use 'cod' or 'online'",
+      });
+    }
   } catch (error) {
     console.log(error);
     res.status(500).json({

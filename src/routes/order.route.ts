@@ -5,8 +5,7 @@ import { checkAuth } from "../middleware/check-auth.js";
 
 const router = express.Router();
 
-router.post("/cod", checkAuth, orderController.createOrder);
-router.post("/stripe", checkAuth, orderController.createStripeOrder);
+router.post("/orders", checkAuth, orderController.createOrder);
 router.post("/verify-stripe", checkAuth, orderController.stripeVerify);
 // Stripe webhook (no auth required - uses signature verification)
 router.post(
@@ -14,8 +13,7 @@ router.post(
   express.raw({ type: "*/*" }),
   orderController.stripeWebhook
 );
-router.get("/user-orders", checkAuth, orderController.getUserOrders);
-router.get("/", checkAuth, orderController.getUserOrders);
+router.get("/orders", checkAuth, orderController.getUserOrders);
 router.get("/:orderId", checkAuth, orderController.getOrderById);
 router.put("/:orderId", checkAuth, orderController.updateOrderStatus);
 
