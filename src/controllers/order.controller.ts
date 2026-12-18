@@ -508,7 +508,7 @@ export const getAllOrders: RequestHandler = async (req, res) => {
       })
       .populate({
         path: "user",
-        select: "email fullName",
+        select: "email name",
       })
       .sort(sort)
       .skip(skip)
@@ -550,7 +550,7 @@ export const getOrderById: RequestHandler = async (req, res) => {
       })
       .populate({
         path: "user",
-        select: "email fullName",
+        select: "email name",
       });
 
     if (!order) {
