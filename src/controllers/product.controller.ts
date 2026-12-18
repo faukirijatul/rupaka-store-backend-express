@@ -292,6 +292,7 @@ export const updateProduct: RequestHandler = async (req, res) => {
     };
 
     res.status(200).json({
+      success: true,
       message: "Product updated",
       product: transformedProduct,
     });
