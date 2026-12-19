@@ -4,6 +4,13 @@ import jwt from 'jsonwebtoken';
 import User from '../models/user.model.js';
 import { createToken } from '../utils/jwt.js';
 
+const isExpiredError = (error: unknown): boolean => {
+  return (
+    error instanceof Error &&
+    (error.name === 'JwtExpiredError' || /expired|expire/i.test((error as Error).message))
+  );
+};
+
 export const checkAuth: RequestHandler = async (req, res, next) => {
   try {
     const token = req.cookies?.token as string | undefined;
@@ -13,6 +20,7 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Unauthorized' });
     }
 
+    // Try the access token first.
     if (token) {
       try {
         const decodedToken = jwt.verify(token, process.env.JWT_SECRET as string) as jwt.JwtPayload;
@@ -33,14 +41,20 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
         next();
         return;
       } catch (error) {
-        return res.status(403).json({
-          success: false,
-          message: 'Invalid token',
-          error: (error as Error).message,
-        });
+        // An expired (or otherwise invalid) access token: fall back to the
+        // refresh token before giving up.
+        if (!isExpiredError(error)) {
+          return res.status(403).json({
+            success: false,
+            message: 'Invalid token',
+            error: (error as Error).message,
+          });
+        }
       }
     }
 
+    // Fall back to the refresh token (covers expired access tokens and
+    // requests that only have the refresh token).
     if (refreshToken) {
       try {
         const decodedToken = jwt.verify(refreshToken, process.env.JWT_REFRESH_TOKEN_SECRET as string) as jwt.JwtPayload;
@@ -73,6 +87,8 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
         });
       }
     }
+
+    return res.status(401).json({ success: false, message: 'Unauthorized' });
   } catch (error) {
     console.log(error);
     return res.status(401).json({

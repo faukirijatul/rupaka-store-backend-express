@@ -179,4 +179,32 @@ describe("middleware/checkAuth", () => {
     // Access-token flow must not mint new cookies.
     expect(res.cookie).not.toHaveBeenCalled();
   });
+
+  it("refreshes the access token when access token is expired but refresh token is valid", async () => {
+    const user = { _id: USER_ID, role: "user", save: jest.fn().mockResolvedValue(undefined) };
+    mockedFindById.mockResolvedValue(user);
+
+    const expiredToken = jwt.sign(
+      { id: USER_ID, tokenVersion: 1 },
+      process.env.JWT_SECRET as string,
+      { expiresIn: "0s" }
+    );
+
+    const req = createMockRequest({
+      cookies: { token: expiredToken, refreshToken: signRefreshToken() },
+    });
+    const res = createMockResponse();
+    const next = jest.fn();
+
+    await checkAuth(req, res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(req.user).toEqual(user);
+    expect(res.cookie).toHaveBeenCalledWith(
+      "token",
+      expect.any(String),
+      expect.any(Object)
+    );
+    expect(user.save).toHaveBeenCalledTimes(1);
+  });
 });
