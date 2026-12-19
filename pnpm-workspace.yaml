@@ -2,3 +2,5 @@ allowBuilds:
   '@scarf/scarf': set this to true or false
   bcrypt: true
   esbuild: set this to true or false
+
+packages: ['.']
