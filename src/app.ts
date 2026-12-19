@@ -43,12 +43,38 @@ const allowedOrigins = (() => {
   return clientUrls;
 })();
 
+const isLocalhostOrigin = (origin: string): boolean => {
+  return (
+    origin === 'http://localhost' ||
+    origin === 'http://127.0.0.1' ||
+    origin === 'http://::1' ||
+    origin === 'http://localhost:3000' ||
+    origin === 'http://127.0.0.1:3000'
+  );
+};
+
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || process.env.NODE_ENV !== 'production') {
+      // No Origin header (e.g. curl, server-to-server requests): allow but
+      // do not set Access-Control-Allow-Origin to * implicitly.
+      if (!origin) {
         callback(null, true);
-      } else if (allowedOrigins.includes(origin)) {
+        return;
+      }
+
+      if (process.env.NODE_ENV === 'production') {
+        // Production: only allow the configured production origin.
+        if (allowedOrigins.includes(origin)) {
+          callback(null, true);
+        } else {
+          callback(new Error('Not allowed by CORS'));
+        }
+        return;
+      }
+
+      // Non-production: allow localhost and origins in allowedOrigins (from CLIENT_URL).
+      if (isLocalhostOrigin(origin) || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
         callback(new Error('Not allowed by CORS'));
