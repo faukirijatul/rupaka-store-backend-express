@@ -163,7 +163,7 @@ addToLocalCart                (no request; persisted in localStorage)
         │
         │ login succeeds
         ▼
-ShopeContextProvider
+ShopContextProvider
   reads localStorage["cartItems"]
   POST /cart/bulk-add  ─────────────► bulkAddToCart
                                        for each item:
