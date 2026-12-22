@@ -6,8 +6,7 @@ import { createToken } from '../utils/jwt.js';
 
 const isExpiredError = (error: unknown): boolean => {
   return (
-    error instanceof Error &&
-    (error.name === 'JwtExpiredError' || /expired|expire/i.test((error as Error).message))
+    error instanceof Error && (error.name === 'JwtExpiredError' || /expired|expire/i.test((error as Error).message))
   );
 };
 

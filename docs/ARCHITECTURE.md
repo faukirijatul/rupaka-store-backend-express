@@ -35,16 +35,16 @@ the non-trivial flows (session refresh, cart merging, checkout, image upload) be
 
 ## Layer responsibilities
 
-| Layer | Files | Owns | Must not |
-|---|---|---|---|
-| **Bootstrap** | `src/index.ts`, `src/app.ts` | Port binding, middleware order, CORS, route mounting, DB connection | Contain business logic |
-| **Routing** | `src/routes/*.route.ts` | URL shape, HTTP verbs, guard composition, multer wiring | Query the database |
-| **Middleware** | `src/middleware/*.ts` | Auth/role enforcement, upload parsing and validation | Write responses other than auth failures |
-| **Controllers** | `src/controllers/*.controller.ts` | Input validation, orchestration, persistence, response envelope | Know about URLs or Express routers |
-| **Models** | `src/models/*.model.ts` | Schema shape, enums, defaults, indexes, timestamps | Perform HTTP or Cloudinary calls |
-| **Config** | `src/config/*.ts` | Database connection, Cloudinary client, upload/delete helpers | Know about request/response |
-| **Utilities** | `src/utils/jwt.ts` | Token signing and cookie issuance/removal | Read the database |
-| **Types** | `src/types/*.ts` | Domain interfaces, request bodies, `Request.user` augmentation | Contain runtime logic |
+| Layer           | Files                             | Owns                                                                | Must not                                 |
+| --------------- | --------------------------------- | ------------------------------------------------------------------- | ---------------------------------------- |
+| **Bootstrap**   | `src/index.ts`, `src/app.ts`      | Port binding, middleware order, CORS, route mounting, DB connection | Contain business logic                   |
+| **Routing**     | `src/routes/*.route.ts`           | URL shape, HTTP verbs, guard composition, multer wiring             | Query the database                       |
+| **Middleware**  | `src/middleware/*.ts`             | Auth/role enforcement, upload parsing and validation                | Write responses other than auth failures |
+| **Controllers** | `src/controllers/*.controller.ts` | Input validation, orchestration, persistence, response envelope     | Know about URLs or Express routers       |
+| **Models**      | `src/models/*.model.ts`           | Schema shape, enums, defaults, indexes, timestamps                  | Perform HTTP or Cloudinary calls         |
+| **Config**      | `src/config/*.ts`                 | Database connection, Cloudinary client, upload/delete helpers       | Know about request/response              |
+| **Utilities**   | `src/utils/jwt.ts`                | Token signing and cookie issuance/removal                           | Read the database                        |
+| **Types**       | `src/types/*.ts`                  | Domain interfaces, request bodies, `Request.user` augmentation      | Contain runtime logic                    |
 
 ---
 
@@ -83,34 +83,28 @@ the non-trivial flows (session refresh, cart merging, checkout, image upload) be
 
 ```ts
 // src/routes/product.route.ts
-router.post(
-  "/",
-  checkAuth,
-  checkRole("admin"),
-  upload.array("images", 5),
-  productController.addProduct
-);
+router.post('/', checkAuth, checkRole('admin'), upload.array('images', 5), productController.addProduct);
 ```
 
 ## Authentication and session lifecycle
 
 Two JWTs are issued on login, both carrying only `{ id }`:
 
-| Token | Cookie | Lifetime | Secret |
-|---|---|---|---|
-| Access | `token` | 5 minutes | `JWT_SECRET` |
-| Refresh | `refreshToken` | 30 days | `JWT_REFRESH_TOKEN_SECRET` |
+| Token   | Cookie         | Lifetime  | Secret                     |
+| ------- | -------------- | --------- | -------------------------- |
+| Access  | `token`        | 5 minutes | `JWT_SECRET`               |
+| Refresh | `refreshToken` | 30 days   | `JWT_REFRESH_TOKEN_SECRET` |
 
 Cookie options (`src/utils/jwt.ts`):
 
 ```ts
-const isProduction = process.env.NODE_ENV === "production";
+const isProduction = process.env.NODE_ENV === 'production';
 
 const baseCookieOptions = {
-  httpOnly: isProduction,          // readable in dev to simplify local debugging
-  secure: isProduction,            // HTTPS-only in production
-  sameSite: isProduction ? "none" : "lax",
-  path: "/",
+  httpOnly: isProduction, // readable in dev to simplify local debugging
+  secure: isProduction, // HTTPS-only in production
+  sameSite: isProduction ? 'none' : 'lax',
+  path: '/',
 };
 ```
 
@@ -140,12 +134,14 @@ silent refresh.
 ### Role enforcement
 
 ```ts
-export const checkRole = (role: Role): RequestHandler => (req, res, next) => {
-  if (!req.user || req.user.role !== role) {
-    return res.status(403).json({ success: false, message: "Unauthorized" });
-  }
-  next();
-};
+export const checkRole =
+  (role: Role): RequestHandler =>
+  (req, res, next) => {
+    if (!req.user || req.user.role !== role) {
+      return res.status(403).json({ success: false, message: 'Unauthorized' });
+    }
+    next();
+  };
 ```
 
 `checkAuth` attaches the full Mongoose document, so controllers can read `req.user._id`,
@@ -184,7 +180,7 @@ Backend rules:
 
 - The cart is created lazily on the first successful `POST /cart/add` (or `POST /cart/bulk-add`).
 - Line items are deduplicated by `(product, size)`, so the same product in `M` and `L` are two lines.
-- Every mutating response returns the *entire* populated cart, which lets the frontend replace its
+- Every mutating response returns the _entire_ populated cart, which lets the frontend replace its
   Redux slice wholesale instead of reconciling locally.
 - `GET /cart` never `404`s: a missing cart is reported as `{ success: true, cart: { products: [] } }`.
 
@@ -259,18 +255,18 @@ closes the browser after paying, the order stays `Unpaid` until an admin changes
 
 ## Inventory and consistency
 
-| Concern | Implementation | Notes |
-|---|---|---|
-| Stock read | `product.sizes.find(s => s.size === size)` | Missing size ⇒ not purchasable |
-| Stock check (cart) | `sizeObj.quantity < quantity` → `400` | Checked before every add/update |
-| Stock check (checkout) | `checkProductsAvailability()` returns per-item results | All items validated before any write |
-| Stock decrement | `$inc: { "sizes.$[size].quantity": -qty, sold: +qty }` with `arrayFilters` | One atomic update per product; COD only |
-| Cart clearing | `Cart.findOneAndUpdate({ user }, { $set: { products: [] } })` | Runs after the order is persisted |
-| Sold counter | `sold` incremented alongside the stock decrement | Drives the "Best Sellers" query |
+| Concern                | Implementation                                                             | Notes                                   |
+| ---------------------- | -------------------------------------------------------------------------- | --------------------------------------- |
+| Stock read             | `product.sizes.find(s => s.size === size)`                                 | Missing size ⇒ not purchasable          |
+| Stock check (cart)     | `sizeObj.quantity < quantity` → `400`                                      | Checked before every add/update         |
+| Stock check (checkout) | `checkProductsAvailability()` returns per-item results                     | All items validated before any write    |
+| Stock decrement        | `$inc: { "sizes.$[size].quantity": -qty, sold: +qty }` with `arrayFilters` | One atomic update per product; COD only |
+| Cart clearing          | `Cart.findOneAndUpdate({ user }, { $set: { products: [] } })`              | Runs after the order is persisted       |
+| Sold counter           | `sold` incremented alongside the stock decrement                           | Drives the "Best Sellers" query         |
 
 Limitations worth knowing:
 
-- There is no transaction spanning *stock decrement → order insert → cart clear*. A failure between
+- There is no transaction spanning _stock decrement → order insert → cart clear_. A failure between
   steps leaves partial state (for example stock reduced without an order). MongoDB multi-document
   transactions would be the upgrade path.
 - Product writes are not idempotent; retrying `POST /products` creates duplicates.
@@ -317,8 +313,6 @@ Product.image = images.map(u => ({ public_id: u.public_id, url: u.secure_url }))
 
 ---
 
-
-
 ---
 
 ## Configuration loading
@@ -350,15 +344,13 @@ Implications:
 try {
   const product = await Product.findById(id);
   if (!product) {
-    return res.status(404).json({ success: false, message: "Product not found" });
+    return res.status(404).json({ success: false, message: 'Product not found' });
   }
   /* ... */
-  return res.status(200).json({ success: true, message: "Product updated", product });
+  return res.status(200).json({ success: true, message: 'Product updated', product });
 } catch (error) {
   console.error(error);
-  return res
-    .status(500)
-    .json({ success: false, message: "Update Product Failed", error: (error as Error).message });
+  return res.status(500).json({ success: false, message: 'Update Product Failed', error: (error as Error).message });
 }
 ```
 
@@ -374,13 +366,13 @@ try {
 
 The design keeps controllers testable without a database or network:
 
-| Dependency | How it is swapped in tests |
-|---|---|
-| `User`, `Product`, `Cart`, `Order` | `jest.mock("../../src/models/*.model.js")` with chained query mocks |
-| `src/config/cloudinary.js` | `jest.mock` returning `uploadImage` / `deleteImage` mocks |
-| `stripe` package | `jest.mock("stripe")` exposing `checkout.sessions.create/retrieve` |
-| `jsonwebtoken` | Real implementation in middleware tests; `jwt.verify` spied where needed |
-| Express `req`/`res` | `tests/helpers/mockExpress.ts` chainable mocks |
+| Dependency                         | How it is swapped in tests                                               |
+| ---------------------------------- | ------------------------------------------------------------------------ |
+| `User`, `Product`, `Cart`, `Order` | `jest.mock("../../src/models/*.model.js")` with chained query mocks      |
+| `src/config/cloudinary.js`         | `jest.mock` returning `uploadImage` / `deleteImage` mocks                |
+| `stripe` package                   | `jest.mock("stripe")` exposing `checkout.sessions.create/retrieve`       |
+| `jsonwebtoken`                     | Real implementation in middleware tests; `jwt.verify` spied where needed |
+| Express `req`/`res`                | `tests/helpers/mockExpress.ts` chainable mocks                           |
 
 See [`TESTING.md`](TESTING.md) for concrete examples.
 
@@ -401,7 +393,5 @@ Adding a new authenticated resource (for example reviews) follows this recipe:
 6. **Tests** — add `tests/controllers/review.controller.test.ts` using the existing mocks; add a
    middleware test only if you introduce a new guard.
 7. **Docs** — update [`API.md`](API.md), this file, and the endpoint table in the README.
-
-
 
 ---

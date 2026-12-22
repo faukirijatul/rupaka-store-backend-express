@@ -1,4 +1,4 @@
-import type { Request, Response } from "express";
+import type { Request, Response } from 'express';
 
 /**
  * Minimal chainable Express response mock. Every helpers returns the response
@@ -25,18 +25,15 @@ export const createMockResponse = (): MockResponse => {
 };
 
 /** Express request mock with empty cookies/body/params/query by default. */
-export const createMockRequest = (
-  overrides: Record<string, unknown> = {}
-): Request & Record<string, unknown> =>
+export const createMockRequest = (overrides: Record<string, unknown> = {}): Request & Record<string, unknown> =>
   ({
     cookies: {},
     body: {},
     params: {},
     query: {},
     ...overrides,
-  } as unknown as Request & Record<string, unknown>);
+  }) as unknown as Request & Record<string, unknown>;
 
 /** Reads the body passed to the last `res.json()` call. */
-export const getLastJsonBody = <T = Record<string, unknown>>(
-  res: MockResponse
-): T => res.json.mock.calls[res.json.mock.calls.length - 1][0] as T;
+export const getLastJsonBody = <T = Record<string, unknown>>(res: MockResponse): T =>
+  res.json.mock.calls[res.json.mock.calls.length - 1][0] as T;

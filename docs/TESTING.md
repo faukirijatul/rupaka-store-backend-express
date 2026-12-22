@@ -40,30 +40,30 @@ npx jest -t "addToCart"          # filter by test name
 
 ```js
 export default {
-  testEnvironment: "node",
-  roots: ["<rootDir>/tests"],
-  testMatch: ["**/*.test.ts"],
-  setupFiles: ["<rootDir>/tests/setupEnv.ts"],
-  moduleNameMapper: { "^(\\.{1,2}/.*)\\.js$": "$1" },
+  testEnvironment: 'node',
+  roots: ['<rootDir>/tests'],
+  testMatch: ['**/*.test.ts'],
+  setupFiles: ['<rootDir>/tests/setupEnv.ts'],
+  moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
   transform: {
-    "^.+\\.ts$": ["ts-jest", { tsconfig: "tsconfig.jest.json", isolatedModules: true, diagnostics: false }],
+    '^.+\\.ts$': ['ts-jest', { tsconfig: 'tsconfig.jest.json', isolatedModules: true, diagnostics: false }],
   },
-  collectCoverageFrom: ["src/**/*.ts", "!src/index.ts", "!src/types/**"],
+  collectCoverageFrom: ['src/**/*.ts', '!src/index.ts', '!src/types/**'],
   clearMocks: true,
 };
 ```
 
 Why each setting exists:
 
-| Setting | Reason |
-|---|---|
-| `roots: tests` | Only files under `tests/` are discovered, so `src/` stays free of test code. |
-| `setupFiles` (not `setupFilesAfterEach`) | Environment variables must exist **before** modules evaluate (`jwt.ts`, `stripe`, `cloudinary` read `process.env` at import time). |
-| `moduleNameMapper` | Source files use ESM-style `./x.js` specifiers; Jest resolves CommonJS, so the extension is stripped. |
-| `isolatedModules: true` | Faster transforms, no cross-file type information. |
-| `diagnostics: false` | Type errors are reported by `npm run typecheck:tests`, not by the test runner. |
-| `clearMocks` | Call history and implementations are cleared between tests; explicit `mockReset()` is still needed for queued `*Once` values (see pitfalls). |
-| `testEnvironment: node` | No DOM is required. |
+| Setting                                  | Reason                                                                                                                                       |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `roots: tests`                           | Only files under `tests/` are discovered, so `src/` stays free of test code.                                                                 |
+| `setupFiles` (not `setupFilesAfterEach`) | Environment variables must exist **before** modules evaluate (`jwt.ts`, `stripe`, `cloudinary` read `process.env` at import time).           |
+| `moduleNameMapper`                       | Source files use ESM-style `./x.js` specifiers; Jest resolves CommonJS, so the extension is stripped.                                        |
+| `isolatedModules: true`                  | Faster transforms, no cross-file type information.                                                                                           |
+| `diagnostics: false`                     | Type errors are reported by `npm run typecheck:tests`, not by the test runner.                                                               |
+| `clearMocks`                             | Call history and implementations are cleared between tests; explicit `mockReset()` is still needed for queued `*Once` values (see pitfalls). |
+| `testEnvironment: node`                  | No DOM is required.                                                                                                                          |
 
 `tsconfig.jest.json` extends the application config but switches to `module: CommonJS`,
 `moduleResolution: Node`, adds the `jest` types and includes `tests/**/*.ts`.
@@ -92,17 +92,17 @@ tests/
 `tests/setupEnv.ts` supplies deterministic values for every variable the app reads:
 
 ```ts
-process.env.NODE_ENV = "test";
-process.env.PORT = "8500";
-process.env.DATABASE_URI = "mongodb://127.0.0.1:27017/rupaka_test";
-process.env.JWT_SECRET = "test-jwt-secret";
-process.env.JWT_REFRESH_TOKEN_SECRET = "test-jwt-refresh-secret";
-process.env.CLIENT_URL = "http://localhost:5173";
-process.env.ORIGIN = "http://localhost:5173";
-process.env.STRIPE_SECRET_KEY = "sk_test_dummy_key";
-process.env.CLOUDINARY_CLOUD_NAME = "test-cloud";
-process.env.CLOUDINARY_API_KEY = "test-key";
-process.env.CLOUDINARY_API_SECRET = "test-secret";
+process.env.NODE_ENV = 'test';
+process.env.PORT = '8500';
+process.env.DATABASE_URI = 'mongodb://127.0.0.1:27017/rupaka_test';
+process.env.JWT_SECRET = 'test-jwt-secret';
+process.env.JWT_REFRESH_TOKEN_SECRET = 'test-jwt-refresh-secret';
+process.env.CLIENT_URL = 'http://localhost:5173';
+process.env.ORIGIN = 'http://localhost:5173';
+process.env.STRIPE_SECRET_KEY = 'sk_test_dummy_key';
+process.env.CLOUDINARY_CLOUD_NAME = 'test-cloud';
+process.env.CLOUDINARY_API_KEY = 'test-key';
+process.env.CLOUDINARY_API_SECRET = 'test-secret';
 ```
 
 ---
@@ -132,7 +132,7 @@ export const createMockResponse = (): MockResponse => {
 };
 
 export const createMockRequest = (overrides: Record<string, unknown> = {}): Request =>
-  ({ cookies: {}, body: {}, params: {}, query: {}, ...overrides } as unknown as Request);
+  ({ cookies: {}, body: {}, params: {}, query: {}, ...overrides }) as unknown as Request;
 
 export const getLastJsonBody = <T = Record<string, unknown>>(res: MockResponse): T =>
   res.json.mock.calls[res.json.mock.calls.length - 1][0] as T;
@@ -142,7 +142,7 @@ Typical assertions:
 
 ```ts
 expect(res.status).toHaveBeenCalledWith(400);
-expect(getLastJsonBody(res)).toEqual({ success: false, message: "Product not found" });
+expect(getLastJsonBody(res)).toEqual({ success: false, message: 'Product not found' });
 ```
 
 ---
@@ -155,12 +155,12 @@ Models are replaced module-by-module with `jest.mock`. Query builders are mocked
 the chain (`Product.find(...).sort(...).skip(...).limit(...).select(...)`) can be reproduced.
 
 ```ts
-jest.mock("../../src/models/product.model.js", () => ({
+jest.mock('../../src/models/product.model.js', () => ({
   __esModule: true,
   default: { findById: jest.fn(), findByIdAndUpdate: jest.fn() },
 }));
 
-jest.mock("../../src/models/cart.model.js", () => {
+jest.mock('../../src/models/cart.model.js', () => {
   const save = jest.fn().mockResolvedValue(undefined);
   const ctor = jest.fn().mockImplementation((doc) => ({ ...doc, save }));
 
@@ -171,9 +171,9 @@ jest.mock("../../src/models/cart.model.js", () => {
 });
 
 // eslint-disable-next-line import/first
-import Cart from "../../src/models/cart.model.js";
+import Cart from '../../src/models/cart.model.js';
 // eslint-disable-next-line import/first
-import Product from "../../src/models/product.model.js";
+import Product from '../../src/models/product.model.js';
 
 const mockedProductFindById = Product.findById as unknown as jest.Mock;
 ```
@@ -199,13 +199,13 @@ const findQuery = (products: unknown[]) => ({
 ### Cloudinary
 
 ```ts
-jest.mock("../../src/config/cloudinary.js", () => ({
+jest.mock('../../src/config/cloudinary.js', () => ({
   __esModule: true,
   uploadImage: jest.fn(),
   deleteImage: jest.fn(),
 }));
 
-import { uploadImage, deleteImage } from "../../src/config/cloudinary.js";
+import { uploadImage, deleteImage } from '../../src/config/cloudinary.js';
 const mockedUpload = uploadImage as jest.Mock;
 ```
 
@@ -215,7 +215,7 @@ called with each uploaded `public_id`.
 ### Stripe
 
 ```ts
-jest.mock("stripe", () => {
+jest.mock('stripe', () => {
   const create = jest.fn();
   const retrieve = jest.fn();
   return jest.fn().mockImplementation(() => ({
@@ -233,11 +233,10 @@ mock factory must itself be callable.
 production behaviour:
 
 ```ts
-const signAccessToken = (id = USER_ID) =>
-  jwt.sign({ id }, process.env.JWT_SECRET as string, { expiresIn: "5m" });
+const signAccessToken = (id = USER_ID) => jwt.sign({ id }, process.env.JWT_SECRET as string, { expiresIn: '5m' });
 
 const signRefreshToken = (id = USER_ID) =>
-  jwt.sign({ id }, process.env.JWT_REFRESH_TOKEN_SECRET as string, { expiresIn: "30d" });
+  jwt.sign({ id }, process.env.JWT_REFRESH_TOKEN_SECRET as string, { expiresIn: '30d' });
 ```
 
 ---
@@ -245,20 +244,16 @@ const signRefreshToken = (id = USER_ID) =>
 ## Writing a controller test
 
 ```ts
-import * as cartController from "../../src/controllers/cart.controller.js";
-import {
-  createMockRequest,
-  createMockResponse,
-  getLastJsonBody,
-} from "../helpers/mockExpress.js";
+import * as cartController from '../../src/controllers/cart.controller.js';
+import { createMockRequest, createMockResponse, getLastJsonBody } from '../helpers/mockExpress.js';
 
-jest.mock("../../src/models/product.model.js", () => ({
+jest.mock('../../src/models/product.model.js', () => ({
   __esModule: true,
   default: { findById: jest.fn() },
 }));
 
 // eslint-disable-next-line import/first
-import Product from "../../src/models/product.model.js";
+import Product from '../../src/models/product.model.js';
 
 const mockedProductFindById = Product.findById as unknown as jest.Mock;
 
@@ -266,16 +261,16 @@ beforeEach(() => {
   mockedProductFindById.mockReset(); // drop queued mockResolvedValueOnce implementations
 });
 
-describe("addToCart", () => {
-  it("responds 400 when the requested size is not sold", async () => {
+describe('addToCart', () => {
+  it('responds 400 when the requested size is not sold', async () => {
     mockedProductFindById.mockResolvedValue({
-      _id: "p1",
-      sizes: [{ size: "S", quantity: 3 }],
+      _id: 'p1',
+      sizes: [{ size: 'S', quantity: 3 }],
     });
 
     const req = createMockRequest({
-      user: { _id: "u1" },
-      body: { productId: "p1", size: "XL", quantity: 1 },
+      user: { _id: 'u1' },
+      body: { productId: 'p1', size: 'XL', quantity: 1 },
     });
     const res = createMockResponse();
 
@@ -284,7 +279,7 @@ describe("addToCart", () => {
     expect(res.status).toHaveBeenCalledWith(400);
     expect(getLastJsonBody(res)).toEqual({
       success: false,
-      message: "Size not available for this product",
+      message: 'Size not available for this product',
     });
   });
 });
@@ -305,24 +300,20 @@ Guidelines:
 ## Writing a middleware test
 
 ```ts
-import { checkRole } from "../../src/middleware/check-role.js";
-import {
-  createMockRequest,
-  createMockResponse,
-  getLastJsonBody,
-} from "../helpers/mockExpress.js";
+import { checkRole } from '../../src/middleware/check-role.js';
+import { createMockRequest, createMockResponse, getLastJsonBody } from '../helpers/mockExpress.js';
 
-describe("checkRole", () => {
-  it("blocks a non-admin user", () => {
-    const req = createMockRequest({ user: { role: "user" } });
+describe('checkRole', () => {
+  it('blocks a non-admin user', () => {
+    const req = createMockRequest({ user: { role: 'user' } });
     const res = createMockResponse();
     const next = jest.fn();
 
-    checkRole("admin")(req, res, next);
+    checkRole('admin')(req, res, next);
 
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(403);
-    expect(getLastJsonBody(res)).toEqual({ success: false, message: "Unauthorized" });
+    expect(getLastJsonBody(res)).toEqual({ success: false, message: 'Unauthorized' });
   });
 });
 ```
@@ -341,15 +332,15 @@ For `checkAuth`, cover all six branches documented in
 
 ## Common pitfalls
 
-| Symptom | Cause | Fix |
-|---|---|---|
-| A later test receives a value queued by an earlier test | `clearMocks` does not clear `mockResolvedValueOnce` queues | `mockFn.mockReset()` in `beforeEach` |
-| `Cannot find module '../../src/x.js'` | ESM specifier under CommonJS resolution | Keep the `moduleNameMapper` rule in `jest.config.mjs` |
-| `Cannot read properties of undefined (reading 'findOne')` | `jest.mock` factory did not export `default` | Return `{ __esModule: true, default: {...} }` |
-| Import of the mocked module returns the real one | `import` was hoisted above `jest.mock` | Import the mocked module after the factory and add `// eslint-disable-next-line import/first` |
-| `Stripe` constructor error | The `stripe` mock factory is not callable | Return `jest.fn().mockImplementation(...)` |
-| Query chain crash (`sort is not a function`) | Mock returns a plain array | Stub the full chain with `mockReturnThis()` |
-| Coverage includes `src/index.ts` | It is excluded intentionally | Leave the exclusion; the file only calls `app.listen` |
+| Symptom                                                   | Cause                                                      | Fix                                                                                           |
+| --------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| A later test receives a value queued by an earlier test   | `clearMocks` does not clear `mockResolvedValueOnce` queues | `mockFn.mockReset()` in `beforeEach`                                                          |
+| `Cannot find module '../../src/x.js'`                     | ESM specifier under CommonJS resolution                    | Keep the `moduleNameMapper` rule in `jest.config.mjs`                                         |
+| `Cannot read properties of undefined (reading 'findOne')` | `jest.mock` factory did not export `default`               | Return `{ __esModule: true, default: {...} }`                                                 |
+| Import of the mocked module returns the real one          | `import` was hoisted above `jest.mock`                     | Import the mocked module after the factory and add `// eslint-disable-next-line import/first` |
+| `Stripe` constructor error                                | The `stripe` mock factory is not callable                  | Return `jest.fn().mockImplementation(...)`                                                    |
+| Query chain crash (`sort is not a function`)              | Mock returns a plain array                                 | Stub the full chain with `mockReturnThis()`                                                   |
+| Coverage includes `src/index.ts`                          | It is excluded intentionally                               | Leave the exclusion; the file only calls `app.listen`                                         |
 
 ---
 
@@ -371,16 +362,15 @@ an explicit unit test over an ignore comment; the mocks make it cheap to simulat
 
 ## Current status
 
-| Metric | Value |
-|---|---|
-| Suites | 7 |
-| Tests | 82 (all passing) |
-| Runner config | `jest.config.mjs` + `tsconfig.jest.json` |
-| Environment | `node`; env injected by `tests/setupEnv.ts` |
+| Metric        | Value                                       |
+| ------------- | ------------------------------------------- |
+| Suites        | 9                                           |
+| Tests         | 76                                          |
+| Runner config | `jest.config.mjs` + `tsconfig.jest.json`    |
+| Environment   | `node`; env injected by `tests/setupEnv.ts` |
 
 Recommended gate before opening a pull request:
 
 ```bash
 npm run typecheck && npm run typecheck:tests && npm test
 ```
-
