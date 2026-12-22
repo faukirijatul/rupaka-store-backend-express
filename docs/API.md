@@ -24,6 +24,7 @@ Complete reference for the Rupaka REST API.
 | Auth transport                | Cookies: `token` (5 min) and `refreshToken` (30 days)                                                                                                                                    |
 | Credentials                   | Frontend must send `withCredentials: true` / `credentials: "include"`                                                                                                                    |
 | CORS                          | Only origins listed in `CLIENT_URL` (comma-separated) are allowed; preflights are cached for 24 h                                                                                        |
+| Rate limiting                 | `authLimiter`: 5 requests/15 min (register, login); `apiWriteLimiter`: 30 requests/15 min (cart/product/order write routes); `standardHeaders: draft-7`, `legacyHeaders: false` |
 | Caching                       | `GET /products*` sends `Cache-Control: public, max-age=0, s-maxage=60, stale-while-revalidate=300` plus an `ETag`, so repeat reads are cheap while edits still propagate within a minute |
 | Server header                 | `X-Powered-By` is disabled                                                                                                                                                               |
 

@@ -56,7 +56,9 @@ Related: [Frontend repository](https://github.com/faukirijatul/ecommerce-fronten
 - **Order management** — customer order history, admin-wide order listing with filters and
   pagination, single-order lookup, and status transitions across a fixed status set.
 - **Operational concerns** — CORS allow-list driven by environment configuration, request logging
-  with Morgan, cookie parsing, JSON/urlencoded body parsing, and 5 MB memory-buffered uploads.
+  with Morgan, cookie parsing, JSON/urlencoded body parsing, 5 MB memory-buffered uploads, and
+  rate limiting via `express-rate-limit` (`authLimiter`: 5 requests/minute for register/login,
+  `apiWriteLimiter`: 30 writes/minute for cart/product/order write routes).
 - **Test suite** — 9 Jest suites / 76 tests covering controllers, middleware, JWT utilities and
   test helpers, with V8 coverage reporting.
 
@@ -161,7 +163,8 @@ ecommerce-backend-express/
 │   ├── middleware/
 │   │   ├── check-auth.ts          # Cookie/JWT verification + silent token refresh
 │   │   ├── check-role.ts          # checkRole("admin") guard factory
-│   │   └── multer.ts              # memoryStorage, image-only filter, 5 MB limit
+│   │   ├── multer.ts              # memoryStorage, image-only filter, 5 MB limit
+│   │   └── rate-limit.ts          # authLimiter (5/min for auth), apiWriteLimiter (30/min for writes)
 │   ├── models/
 │   │   ├── user.model.ts          # name, email (unique), password, role
 │   │   ├── product.model.ts       # product + embedded image/size subdocuments
@@ -172,6 +175,11 @@ ecommerce-backend-express/
 │   │   ├── product.route.ts       # /api/v1/products
 │   │   ├── cart.route.ts          # /api/v1/cart
 │   │   └── order.route.ts         # /api/v1/order
+│   ├── services/
+│   │   ├── cart.services.ts       # cart business logic (add/update/remove/bulk)
+│   │   ├── order.services.ts      # order business logic (create/stripe/verify/update)
+│   │   ├── product.services.ts    # product business logic (CRUD/search/stock)
+│   │   └── user.services.ts       # user business logic (register/login/get/update)
 │   ├── types/
 │   │   ├── index.ts               # Domain interfaces, request body types, enums
 │   │   └── express.d.ts           # `Request.user` augmentation
