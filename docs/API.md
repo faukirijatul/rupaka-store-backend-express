@@ -15,17 +15,17 @@ Complete reference for the Rupaka REST API.
 
 ## Conventions
 
-| Item | Value |
-|---|---|
-| Base URL (local) | `http://localhost:8500` |
-| Base path | `/api/v1` |
-| Interactive docs (Swagger UI) | `/api-docs` |
-| Request body | `application/json` (products use `multipart/form-data`) |
-| Auth transport | Cookies: `token` (5 min) and `refreshToken` (30 days) |
-| Credentials | Frontend must send `withCredentials: true` / `credentials: "include"` |
-| CORS | Only origins listed in `CLIENT_URL` (comma-separated) are allowed; preflights are cached for 24 h |
-| Caching | `GET /products*` sends `Cache-Control: public, max-age=0, s-maxage=60, stale-while-revalidate=300` plus an `ETag`, so repeat reads are cheap while edits still propagate within a minute |
-| Server header | `X-Powered-By` is disabled |
+| Item                          | Value                                                                                                                                                                                    |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base URL (local)              | `http://localhost:8500`                                                                                                                                                                  |
+| Base path                     | `/api/v1`                                                                                                                                                                                |
+| Interactive docs (Swagger UI) | `/api-docs`                                                                                                                                                                              |
+| Request body                  | `application/json` (products use `multipart/form-data`)                                                                                                                                  |
+| Auth transport                | Cookies: `token` (5 min) and `refreshToken` (30 days)                                                                                                                                    |
+| Credentials                   | Frontend must send `withCredentials: true` / `credentials: "include"`                                                                                                                    |
+| CORS                          | Only origins listed in `CLIENT_URL` (comma-separated) are allowed; preflights are cached for 24 h                                                                                        |
+| Caching                       | `GET /products*` sends `Cache-Control: public, max-age=0, s-maxage=60, stale-while-revalidate=300` plus an `ETag`, so repeat reads are cheap while edits still propagate within a minute |
+| Server header                 | `X-Powered-By` is disabled                                                                                                                                                               |
 
 ### Response envelope
 
@@ -36,7 +36,7 @@ Successful responses always include `"success": true`. Most also include a human
 {
   "success": true,
   "message": "Product found",
-  "product": { /* ... */ }
+  "product": {/* ... */},
 }
 ```
 
@@ -50,11 +50,11 @@ Error responses use `"success": false`:
 
 ### Access levels
 
-| Symbol | Meaning |
-|---|---|
-| 🟢 Public | No cookie required. |
-| 🔐 Auth | Valid `token` cookie, or a valid `refreshToken` cookie (which refreshes the `token`). |
-| 🛡️ Admin | 🔐 Auth **and** `req.user.role === "admin"`. |
+| Symbol    | Meaning                                                                               |
+| --------- | ------------------------------------------------------------------------------------- |
+| 🟢 Public | No cookie required.                                                                   |
+| 🔐 Auth   | Valid `token` cookie, or a valid `refreshToken` cookie (which refreshes the `token`). |
+| 🛡️ Admin  | 🔐 Auth **and** `req.user.role === "admin"`.                                          |
 
 ### Pagination
 
@@ -74,10 +74,10 @@ Endpoints that paginate return their paging metadata in one of two shapes:
 
 ### Cookies issued on login
 
-| Cookie | Lifetime | Payload | Flags (development) | Flags (production) |
-|---|---|---|---|---|
-| `token` | 5 minutes | `{ id: <userId> }` | `sameSite=lax`, `secure=false` | `httpOnly`, `secure`, `sameSite=none` |
-| `refreshToken` | 30 days | `{ id: <userId> }` | `sameSite=lax`, `secure=false` | `httpOnly`, `secure`, `sameSite=none` |
+| Cookie         | Lifetime  | Payload            | Flags (development)            | Flags (production)                    |
+| -------------- | --------- | ------------------ | ------------------------------ | ------------------------------------- |
+| `token`        | 5 minutes | `{ id: <userId> }` | `sameSite=lax`, `secure=false` | `httpOnly`, `secure`, `sameSite=none` |
+| `refreshToken` | 30 days   | `{ id: <userId> }` | `sameSite=lax`, `secure=false` | `httpOnly`, `secure`, `sameSite=none` |
 
 `checkAuth` behaviour:
 
@@ -100,20 +100,20 @@ Base path: `/api/v1/users`
 {
   "name": "Budi Santoso",
   "email": "budi@example.com",
-  "password": "password123"
+  "password": "password123",
 }
 ```
 
 Validation order: duplicate email → email format → password length (min 8). The password is hashed
 with bcrypt (cost 10) and never returned.
 
-| Status | Body |
-|---|---|
-| `201` | `{ "success": true, "user": { "_id", "name", "email", "role", "createdAt", "updatedAt" }, "message": "Register successful" }` |
-| `400` | `{ "success": false, "message": "User already exists" }` |
-| `400` | `{ "success": false, "message": "Invalid email address" }` |
-| `400` | `{ "success": false, "message": "Password must be at least 8 characters" }` |
-| `500` | `{ "success": false, "message": "Register Failed", "error": "..." }` |
+| Status | Body                                                                                                                          |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `201`  | `{ "success": true, "user": { "_id", "name", "email", "role", "createdAt", "updatedAt" }, "message": "Register successful" }` |
+| `400`  | `{ "success": false, "message": "User already exists" }`                                                                      |
+| `400`  | `{ "success": false, "message": "Invalid email address" }`                                                                    |
+| `400`  | `{ "success": false, "message": "Password must be at least 8 characters" }`                                                   |
+| `500`  | `{ "success": false, "message": "Register Failed", "error": "..." }`                                                          |
 
 ### POST `/login` — authenticate 🟢
 
@@ -123,22 +123,22 @@ with bcrypt (cost 10) and never returned.
 
 On success the response sets both auth cookies.
 
-| Status | Body |
-|---|---|
-| `200` | `{ "success": true, "user": { /* without password */ }, "message": "Login successful" }` |
-| `400` | `{ "success": false, "message": "Invalid email or password" }` (unknown email or wrong password) |
-| `400` | `{ "success": false, "message": "Invalid email address" }` |
-| `500` | `{ "success": false, "message": "Login Failed", "error": "..." }` |
+| Status | Body                                                                                             |
+| ------ | ------------------------------------------------------------------------------------------------ |
+| `200`  | `{ "success": true, "user": { /* without password */ }, "message": "Login successful" }`         |
+| `400`  | `{ "success": false, "message": "Invalid email or password" }` (unknown email or wrong password) |
+| `400`  | `{ "success": false, "message": "Invalid email address" }`                                       |
+| `500`  | `{ "success": false, "message": "Login Failed", "error": "..." }`                                |
 
 ### GET `/me` — current profile 🔐
 
 Returns the authenticated user without the password field.
 
-| Status | Body |
-|---|---|
-| `200` | `{ "success": true, "user": { ... }, "message": "Get user profile successful" }` |
-| `400` | `{ "success": false, "message": "User not found" }` |
-| `401` | `{ "success": false, "message": "Unauthorized" }` |
+| Status | Body                                                                             |
+| ------ | -------------------------------------------------------------------------------- |
+| `200`  | `{ "success": true, "user": { ... }, "message": "Get user profile successful" }` |
+| `400`  | `{ "success": false, "message": "User not found" }`                              |
+| `401`  | `{ "success": false, "message": "Unauthorized" }`                                |
 
 ### PUT `/profile` — update own profile 🔐
 
@@ -148,18 +148,18 @@ All fields optional; only changed fields are written. Sending no recognised fiel
 { "name": "Budi S.", "email": "budi.s@example.com", "password": "newPassword123" }
 ```
 
-| Status | Body |
-|---|---|
-| `200` | `{ "success": true, "user": { ... }, "message": "User updated successfully" }` |
-| `400` | `"Name cannot be empty"` / `"Invalid email address"` / `"Email already in use"` / `"Password must be at least 8 characters"` / `"No update data provided"` |
-| `404` | `{ "success": false, "message": "User not found" }` |
-| `500` | `{ "success": false, "message": "Update user failed", "error": "..." }` |
+| Status | Body                                                                                                                                                       |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `200`  | `{ "success": true, "user": { ... }, "message": "User updated successfully" }`                                                                             |
+| `400`  | `"Name cannot be empty"` / `"Invalid email address"` / `"Email already in use"` / `"Password must be at least 8 characters"` / `"No update data provided"` |
+| `404`  | `{ "success": false, "message": "User not found" }`                                                                                                        |
+| `500`  | `{ "success": false, "message": "Update user failed", "error": "..." }`                                                                                    |
 
 ### DELETE `/logout` — clear auth cookies 🔐
 
-| Status | Body |
-|---|---|
-| `200` | `{ "success": true, "message": "Logout successful" }` |
+| Status | Body                                                  |
+| ------ | ----------------------------------------------------- |
+| `200`  | `{ "success": true, "message": "Logout successful" }` |
 
 ---
 
@@ -171,26 +171,26 @@ Base path: `/api/v1/products`
 
 `Content-Type: multipart/form-data`
 
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `name` | text | yes | |
-| `description` | text | yes | |
-| `price` | text (numeric) | yes | Converted with `Number()` |
-| `category` | text | yes | e.g. `Men`, `Women`, `Kids` |
-| `subCategory` | text | yes | e.g. `Topwear`, `Bottomwear`, `Dresses`, `Accessories` |
-| `sizes` | text (JSON) | yes | `[{"size":"M","quantity":5}]` — parsed with `JSON.parse` |
-| `images` | file (repeatable) | yes | Field name **`images`**, max 5, `image/*`, 5 MB each |
+| Field         | Type              | Required | Notes                                                    |
+| ------------- | ----------------- | -------- | -------------------------------------------------------- |
+| `name`        | text              | yes      |                                                          |
+| `description` | text              | yes      |                                                          |
+| `price`       | text (numeric)    | yes      | Converted with `Number()`                                |
+| `category`    | text              | yes      | e.g. `Men`, `Women`, `Kids`                              |
+| `subCategory` | text              | yes      | e.g. `Topwear`, `Bottomwear`, `Dresses`, `Accessories`   |
+| `sizes`       | text (JSON)       | yes      | `[{"size":"M","quantity":5}]` — parsed with `JSON.parse` |
+| `images`      | file (repeatable) | yes      | Field name **`images`**, max 5, `image/*`, 5 MB each     |
 
 Images are streamed to Cloudinary (`rupaka/products` folder) with a 500×500 white-padded
 transformation, `quality=auto` and `fetch_format=auto`. If the database write fails, every uploaded
 image is deleted again.
 
-| Status | Body |
-|---|---|
-| `201` | `{ "success": true, "message": "Product added", "product": { ... } }` |
-| `400` | `{ "success": false, "message": "Image is required" }` |
-| `401`/`403` | Auth failures from `checkAuth` / `checkRole("admin")` |
-| `500` | `{ "success": false, "message": "Add Product Failed", "error": "..." }` |
+| Status      | Body                                                                    |
+| ----------- | ----------------------------------------------------------------------- |
+| `201`       | `{ "success": true, "message": "Product added", "product": { ... } }`   |
+| `400`       | `{ "success": false, "message": "Image is required" }`                  |
+| `401`/`403` | Auth failures from `checkAuth` / `checkRole("admin")`                   |
+| `500`       | `{ "success": false, "message": "Add Product Failed", "error": "..." }` |
 
 ```bash
 curl -b cookies.txt -X POST http://localhost:8500/api/v1/products \
@@ -206,15 +206,15 @@ curl -b cookies.txt -X POST http://localhost:8500/api/v1/products \
 
 ### GET `/` — list products 🟢
 
-| Query | Type | Default | Notes |
-|---|---|---|---|
-| `search` | string | `""` | Case-insensitive regex over `name` and `description` |
-| `category` | string \| string[] | — | `?category=Men&category=Women` becomes `$in` |
-| `subCategory` | string \| string[] | — | Same multi-value behaviour |
-| `sortBy` | `price` \| `sold` \| `createdAt` | `createdAt` | Any other value silently falls back to `createdAt` |
-| `sortOrder` | `asc` \| `desc` | `desc` | Anything other than `asc` sorts descending |
-| `page` | number | `1` | Clamped to a minimum of `1` |
-| `limit` | number | `40` | Clamped to a minimum of `1` |
+| Query         | Type                             | Default     | Notes                                                |
+| ------------- | -------------------------------- | ----------- | ---------------------------------------------------- |
+| `search`      | string                           | `""`        | Case-insensitive regex over `name` and `description` |
+| `category`    | string \| string[]               | —           | `?category=Men&category=Women` becomes `$in`         |
+| `subCategory` | string \| string[]               | —           | Same multi-value behaviour                           |
+| `sortBy`      | `price` \| `sold` \| `createdAt` | `createdAt` | Any other value silently falls back to `createdAt`   |
+| `sortOrder`   | `asc` \| `desc`                  | `desc`      | Anything other than `asc` sorts descending           |
+| `page`        | number                           | `1`         | Clamped to a minimum of `1`                          |
+| `limit`       | number                           | `40`        | Clamped to a minimum of `1`                          |
 
 The projection returns `name`, `description`, `price`, `image` (**first image only**), `sold`,
 `category`, `subCategory` — `sizes` is intentionally omitted from list responses.
@@ -232,17 +232,17 @@ The projection returns `name`, `description`, `price`, `image` (**first image on
       "image": [{ "public_id": "rupaka/products/abc", "url": "https://res.cloudinary.com/..." }],
       "sold": 12,
       "category": "Men",
-      "subCategory": "Topwear"
-    }
+      "subCategory": "Topwear",
+    },
   ],
-  "pagination": { "currentPage": 1, "totalPages": 3, "totalProducts": 24, "limit": 10 }
+  "pagination": { "currentPage": 1, "totalPages": 3, "totalProducts": 24, "limit": 10 },
 }
 ```
 
-| Status | Body |
-|---|---|
-| `200` | As above |
-| `500` | `{ "success": false, "message": "Failed to get all products", "error": "..." }` |
+| Status | Body                                                                            |
+| ------ | ------------------------------------------------------------------------------- |
+| `200`  | As above                                                                        |
+| `500`  | `{ "success": false, "message": "Failed to get all products", "error": "..." }` |
 
 ### GET `/:id` — product detail 🟢
 
@@ -264,35 +264,35 @@ stripped) and the full `sizes` array.
     "sizes": [{ "size": "M", "quantity": 10 }],
     "sold": 12,
     "createdAt": "...",
-    "updatedAt": "..."
-  }
+    "updatedAt": "...",
+  },
 }
 ```
 
-| Status | Body |
-|---|---|
-| `200` | As above |
-| `404` | `{ "success": false, "message": "Product not found" }` |
-| `500` | `{ "success": false, "message": "Server Error", "error": "..." }` — also returned for a malformed ObjectId |
+| Status | Body                                                                                                       |
+| ------ | ---------------------------------------------------------------------------------------------------------- |
+| `200`  | As above                                                                                                   |
+| `404`  | `{ "success": false, "message": "Product not found" }`                                                     |
+| `500`  | `{ "success": false, "message": "Server Error", "error": "..." }` — also returned for a malformed ObjectId |
 
 ### PUT `/:id` — update a product 🛡️ Admin
 
 `Content-Type: multipart/form-data`. Every text field is optional; omitted fields keep their current
 value.
 
-| Field | Notes |
-|---|---|
-| `name`, `description`, `category`, `subCategory` | Replaced when truthy |
-| `price` | Replaced when truthy (converted with `Number()`) |
-| `sizes` | JSON string, parsed and replaces the array when provided |
-| `existingImages` | Array of `public_id` values to **keep**. Omitted ⇒ treated as `[]` ⇒ all existing images are deleted from Cloudinary |
-| `images` | New files to append (max 5, `image/*`, 5 MB) |
+| Field                                            | Notes                                                                                                                |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `name`, `description`, `category`, `subCategory` | Replaced when truthy                                                                                                 |
+| `price`                                          | Replaced when truthy (converted with `Number()`)                                                                     |
+| `sizes`                                          | JSON string, parsed and replaces the array when provided                                                             |
+| `existingImages`                                 | Array of `public_id` values to **keep**. Omitted ⇒ treated as `[]` ⇒ all existing images are deleted from Cloudinary |
+| `images`                                         | New files to append (max 5, `image/*`, 5 MB)                                                                         |
 
-| Status | Body |
-|---|---|
-| `200` | `{ "message": "Product updated", "product": { name, description, price, image: [{ url }], category, subCategory, sizes, sold, createdAt, updatedAt } }` |
-| `404` | `{ "success": false, "message": "Product not found" }` |
-| `500` | `{ "success": false, "message": "Update Product Failed", "error": "..." }` |
+| Status | Body                                                                                                                                                    |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `200`  | `{ "message": "Product updated", "product": { name, description, price, image: [{ url }], category, subCategory, sizes, sold, createdAt, updatedAt } }` |
+| `404`  | `{ "success": false, "message": "Product not found" }`                                                                                                  |
+| `500`  | `{ "success": false, "message": "Update Product Failed", "error": "..." }`                                                                              |
 
 > The update response has **no `success` flag and no `_id`** — see
 > [Known limitations](../README.md#known-limitations).
@@ -302,11 +302,11 @@ value.
 Deletes every Cloudinary asset referenced by the product, then removes the document. The deleted
 product is echoed back in the response.
 
-| Status | Body |
-|---|---|
-| `200` | `{ "success": true, "message": "Product deleted", "product": { ... } }` |
-| `404` | `{ "success": false, "message": "Product not found" }` |
-| `500` | `{ "success": false, "message": "Delete Product Failed", "error": "..." }` |
+| Status | Body                                                                       |
+| ------ | -------------------------------------------------------------------------- |
+| `200`  | `{ "success": true, "message": "Product deleted", "product": { ... } }`    |
+| `404`  | `{ "success": false, "message": "Product not found" }`                     |
+| `500`  | `{ "success": false, "message": "Delete Product Failed", "error": "..." }` |
 
 ---
 
@@ -328,14 +328,14 @@ a second line. Cart responses populate `products[].product` with `name`, `price`
 Steps: validate body → load product (`404` if missing) → verify the size exists → verify stock →
 create or mutate the cart → save → return the populated cart.
 
-| Status | Body |
-|---|---|
-| `200` | `{ "success": true, "message": "Product added to cart", "cart": { user, products: [{ product, size, quantity }] } }` |
-| `400` | `"Product ID, size and quantity are required"` |
-| `400` | `"Size not available for this product"` |
-| `400` | `"Not enough quantity available"` |
-| `404` | `"Product not found"` |
-| `500` | `{ "success": false, "message": "Failed add to cart", "error": "..." }` |
+| Status | Body                                                                                                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------------- |
+| `200`  | `{ "success": true, "message": "Product added to cart", "cart": { user, products: [{ product, size, quantity }] } }` |
+| `400`  | `"Product ID, size and quantity are required"`                                                                       |
+| `400`  | `"Size not available for this product"`                                                                              |
+| `400`  | `"Not enough quantity available"`                                                                                    |
+| `404`  | `"Product not found"`                                                                                                |
+| `500`  | `{ "success": false, "message": "Failed add to cart", "error": "..." }`                                              |
 
 ### POST `/bulk-add` — merge several items 🔐
 
@@ -347,26 +347,26 @@ returns `200`.
 {
   "products": [
     { "productId": "6617...", "name": "Classic Tee", "size": "M", "quantity": 2 },
-    { "productId": "6618...", "name": "Denim Jacket", "size": "L", "quantity": 1 }
-  ]
+    { "productId": "6618...", "name": "Denim Jacket", "size": "L", "quantity": 1 },
+  ],
 }
 ```
 
 > `name` is accepted but ignored by the backend — the product document is always the source of truth.
 
-| Status | Body |
-|---|---|
-| `200` | `{ "success": true, "message": "Products added to cart", "cart": { ... } }` |
-| `400` | `{ "success": false, "message": "Products array is required" }` |
-| `500` | `{ "success": false, "message": "Failed to add products to cart", "error": "..." }` |
+| Status | Body                                                                                |
+| ------ | ----------------------------------------------------------------------------------- |
+| `200`  | `{ "success": true, "message": "Products added to cart", "cart": { ... } }`         |
+| `400`  | `{ "success": false, "message": "Products array is required" }`                     |
+| `500`  | `{ "success": false, "message": "Failed to add products to cart", "error": "..." }` |
 
 ### GET `/` — read the cart 🔐
 
-| Status | Body |
-|---|---|
-| `200` | `{ "success": true, "cart": { _id, user, products: [...], createdAt, updatedAt } }` |
-| `200` | `{ "success": true, "cart": { "products": [] } }` when the user has no cart yet |
-| `500` | `{ "success": false, "message": "Get Cart Failed", "error": "..." }` |
+| Status | Body                                                                                |
+| ------ | ----------------------------------------------------------------------------------- |
+| `200`  | `{ "success": true, "cart": { _id, user, products: [...], createdAt, updatedAt } }` |
+| `200`  | `{ "success": true, "cart": { "products": [] } }` when the user has no cart yet     |
+| `500`  | `{ "success": false, "message": "Get Cart Failed", "error": "..." }`                |
 
 ### PUT `/update` — set a line-item quantity 🔐
 
@@ -378,12 +378,12 @@ returns `200`.
 - `quantity <= 0` → the controller intends to remove the line item, but the earlier
   `!quantity` check rejects `0` first, so removal must go through `DELETE /remove/...`.
 
-| Status | Body |
-|---|---|
-| `200` | `{ "success": true, "message": "Cart updated", "cart": { ... } }` |
-| `400` | `"Product ID, size and quantity are required"` / `"Not enough quantity available"` |
-| `404` | `"Cart not found"` / `"Product not found in cart"` / `"Product not found"` |
-| `500` | `{ "success": false, "message": "Failed to update cart", "error": "..." }` |
+| Status | Body                                                                               |
+| ------ | ---------------------------------------------------------------------------------- |
+| `200`  | `{ "success": true, "message": "Cart updated", "cart": { ... } }`                  |
+| `400`  | `"Product ID, size and quantity are required"` / `"Not enough quantity available"` |
+| `404`  | `"Cart not found"` / `"Product not found in cart"` / `"Product not found"`         |
+| `500`  | `{ "success": false, "message": "Failed to update cart", "error": "..." }`         |
 
 ### DELETE `/remove/:productId/:size` — remove one line 🔐
 
@@ -391,11 +391,12 @@ returns `200`.
 curl -b cookies.txt -X DELETE http://localhost:8500/api/v1/cart/remove/6617abcd.../M
 ```
 
-| Status | Body |
-|---|---|
-| `200` | `{ "success": true, "message": "Product removed from cart", "cart": { ... } }` |
-| `400` | `{ "success": false, "message": "Product ID and size are required" }` |
-| `404` | `"Cart not found"` / `"Product not found in cart"` |
+| Status | Body                                                                           |
+| ------ | ------------------------------------------------------------------------------ |
+| `200`  | `{ "success": true, "message": "Product removed from cart", "cart": { ... } }` |
+| `400`  | `{ "success": false, "message": "Product ID and size are required" }`          |
+| `404`  | `"Cart not found"` / `"Product not found in cart"`                             |
+
 ## Orders
 
 Base path: `/api/v1/order` — every route requires 🔐 auth.
@@ -407,13 +408,11 @@ Base path: `/api/v1/order` — every route requires 🔐 auth.
 
 ```jsonc
 {
-  "paymentMethod": "cod",            // "online" for /stripe
-  "products": [
-    { "product": "6617...", "quantity": 2, "size": "M" }
-  ],
-  "amount": 298000,                  // subtotal of all line items
+  "paymentMethod": "cod", // "online" for /stripe
+  "products": [{ "product": "6617...", "quantity": 2, "size": "M" }],
+  "amount": 298000, // subtotal of all line items
   "deliveryFee": 10000,
-  "totalAmount": 308000,             // amount + deliveryFee
+  "totalAmount": 308000, // amount + deliveryFee
   "deliveryData": {
     "fullName": "Budi Santoso",
     "phone": "+6281234567890",
@@ -422,8 +421,8 @@ Base path: `/api/v1/order` — every route requires 🔐 auth.
     "city": "Bandung",
     "state": "Jawa Barat",
     "zipCode": "40111",
-    "country": "Indonesia"
-  }
+    "country": "Indonesia",
+  },
 }
 ```
 
@@ -439,13 +438,13 @@ and `state` are required.
 5. Creates the order with `status: "Placed"` and `payment: false`.
 6. Empties the user's cart.
 
-| Status | Body |
-|---|---|
-| `201` | `{ "success": true, "message": "Order created successfully", "order": { ... } }` |
-| `400` | `{ "success": false, "message": "This endpoint is only for COD orders. Please use the appropriate endpoint for other payment methods." }` |
-| `400` | `{ "success": false, "message": "No products found" }` |
-| `400` | `{ "success": false, "message": "Some products are not available", "unavailableProducts": [{ "available": false, "productId": "...", "name": "...", "size": "M", "message": "Only 2 items available for Classic Tee in size M, requested 5" }] }` |
-| `500` | `{ "success": false, "message": "Create Order Failed", "error": "..." }` |
+| Status | Body                                                                                                                                                                                                                                              |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `201`  | `{ "success": true, "message": "Order created successfully", "order": { ... } }`                                                                                                                                                                  |
+| `400`  | `{ "success": false, "message": "This endpoint is only for COD orders. Please use the appropriate endpoint for other payment methods." }`                                                                                                         |
+| `400`  | `{ "success": false, "message": "No products found" }`                                                                                                                                                                                            |
+| `400`  | `{ "success": false, "message": "Some products are not available", "unavailableProducts": [{ "available": false, "productId": "...", "name": "...", "size": "M", "message": "Only 2 items available for Classic Tee in size M, requested 5" }] }` |
+| `500`  | `{ "success": false, "message": "Create Order Failed", "error": "..." }`                                                                                                                                                                          |
 
 ### POST `/stripe` — online payment 🔐
 
@@ -464,10 +463,11 @@ success_url = ${ORIGIN}/success?orderId=<orderId>&session_id={CHECKOUT_SESSION_I
 cancel_url  = ${ORIGIN}/cart
 ```
 
-| Status | Body |
-|---|---|
-| `200` | `{ "success": true, "message": "Stripe checkout session created", "url": "https://checkout.stripe.com/c/pay/..." }` |
-| `400` | `"This endpoint is only for Online payments. ..."` / `"No products found"` / `"Some products are not available"` |
+| Status | Body                                                                                                                |
+| ------ | ------------------------------------------------------------------------------------------------------------------- |
+| `200`  | `{ "success": true, "message": "Stripe checkout session created", "url": "https://checkout.stripe.com/c/pay/..." }` |
+| `400`  | `"This endpoint is only for Online payments. ..."` / `"No products found"` / `"Some products are not available"`    |
+
 ### POST `/verify-stripe` — confirm a payment 🔐
 
 Called by the frontend `/success` page with the query parameters Stripe appended to the success URL.
@@ -479,36 +479,36 @@ Called by the frontend `/success` page with the query parameters Stripe appended
 Behaviour: load the order (`404` if missing) → retrieve the Stripe session → require
 `payment_status === "paid"` → set `status: "Placed"` and `payment: true` → clear the cart.
 
-| Status | Body |
-|---|---|
-| `200` | `{ "success": true, "message": "Payment Verified", "order": { ... } }` |
-| `400` | `{ "success": false, "message": "Payment not completed or failed" }` |
-| `404` | `{ "success": false, "message": "Order not found" }` |
-| `500` | `{ "success": false, "message": "Strype Verify Failed", "error": "..." }` |
+| Status | Body                                                                      |
+| ------ | ------------------------------------------------------------------------- |
+| `200`  | `{ "success": true, "message": "Payment Verified", "order": { ... } }`    |
+| `400`  | `{ "success": false, "message": "Payment not completed or failed" }`      |
+| `404`  | `{ "success": false, "message": "Order not found" }`                      |
+| `500`  | `{ "success": false, "message": "Strype Verify Failed", "error": "..." }` |
 
 ### GET `/user-orders` — current user's history 🔐
 
 Returns the authenticated user's orders, newest first, with each line item's product populated
 (`name`, `price`, first `image`).
 
-| Status | Body |
-|---|---|
-| `200` | `{ "success": true, "count": 2, "orders": [ ... ] }` |
-| `200` | `{ "success": true, "message": "No orders found for this user", "orders": [] }` |
-| `500` | `{ "success": false, "message": "Failed to retrieve orders", "error": "..." }` |
+| Status | Body                                                                            |
+| ------ | ------------------------------------------------------------------------------- |
+| `200`  | `{ "success": true, "count": 2, "orders": [ ... ] }`                            |
+| `200`  | `{ "success": true, "message": "No orders found for this user", "orders": [] }` |
+| `500`  | `{ "success": false, "message": "Failed to retrieve orders", "error": "..." }`  |
 
 ### GET `/` — all orders (admin listing) 🔐
 
-| Query | Type | Default | Notes |
-|---|---|---|---|
-| `page` | number | `1` | |
-| `limit` | number | `10` | |
-| `status` | order status | — | Exact match |
-| `paymentMethod` | `cod` \| `online` | — | Exact match |
-| `payment` | `"true"` \| `"false"` | — | Parsed as `payment === "true"` |
-| `userId` | ObjectId string | — | Filters by buyer |
-| `sortBy` | field name | `createdAt` | Not whitelisted server-side |
-| `sortOrder` | `asc` \| `desc` | `desc` | |
+| Query           | Type                  | Default     | Notes                          |
+| --------------- | --------------------- | ----------- | ------------------------------ |
+| `page`          | number                | `1`         |                                |
+| `limit`         | number                | `10`        |                                |
+| `status`        | order status          | —           | Exact match                    |
+| `paymentMethod` | `cod` \| `online`     | —           | Exact match                    |
+| `payment`       | `"true"` \| `"false"` | —           | Parsed as `payment === "true"` |
+| `userId`        | ObjectId string       | —           | Filters by buyer               |
+| `sortBy`        | field name            | `createdAt` | Not whitelisted server-side    |
+| `sortOrder`     | `asc` \| `desc`       | `desc`      |                                |
 
 Each order populates its products (`name`, `price`, first image) and its user (`email`, `fullName`).
 
@@ -520,22 +520,22 @@ Each order populates its products (`name`, `price`, first image) and its user (`
   "pages": 5,
   "limit": 10,
   "count": 10,
-  "orders": [ /* ... */ ]
+  "orders": [/* ... */],
 }
 ```
 
-| Status | Body |
-|---|---|
-| `200` | As above |
-| `500` | `{ "success": false, "message": "Failed to retrieve orders", "error": "..." }` |
+| Status | Body                                                                           |
+| ------ | ------------------------------------------------------------------------------ |
+| `200`  | As above                                                                       |
+| `500`  | `{ "success": false, "message": "Failed to retrieve orders", "error": "..." }` |
 
 ### GET `/:orderId` — single order 🔐
 
-| Status | Body |
-|---|---|
-| `200` | `{ "success": true, "order": { ... } }` (products and user populated) |
-| `404` | `{ "success": false, "message": "Order not found" }` |
-| `500` | `{ "success": false, "message": "Failed to retrieve order", "error": "..." }` |
+| Status | Body                                                                          |
+| ------ | ----------------------------------------------------------------------------- |
+| `200`  | `{ "success": true, "order": { ... } }` (products and user populated)         |
+| `404`  | `{ "success": false, "message": "Order not found" }`                          |
+| `500`  | `{ "success": false, "message": "Failed to retrieve order", "error": "..." }` |
 
 ### PUT `/:orderId` — update status 🔐
 
@@ -545,38 +545,36 @@ Each order populates its products (`name`, `price`, first image) and its user (`
 
 The status must be one of the enumerated values; anything else is rejected with the allowed list.
 
-| Status | Body |
-|---|---|
-| `200` | `{ "success": true, "message": "Order status updated successfully", "order": { ... } }` |
-| `400` | `{ "success": false, "message": "Order ID is required" }` |
-| `400` | `{ "success": false, "message": "Status must be one of: Unpaid, Placed, Processing, Shipped, Delivered, Cancelled, Returned" }` |
-| `404` | `{ "success": false, "message": "Order not found" }` |
-| `500` | `{ "success": false, "message": "Failed to update order status", "error": "..." }` |
+| Status | Body                                                                                                                            |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `200`  | `{ "success": true, "message": "Order status updated successfully", "order": { ... } }`                                         |
+| `400`  | `{ "success": false, "message": "Order ID is required" }`                                                                       |
+| `400`  | `{ "success": false, "message": "Status must be one of: Unpaid, Placed, Processing, Shipped, Delivered, Cancelled, Returned" }` |
+| `404`  | `{ "success": false, "message": "Order not found" }`                                                                            |
+| `500`  | `{ "success": false, "message": "Failed to update order status", "error": "..." }`                                              |
 
 ---
 
 ## Enumerations
 
 ```ts
-type Role = "user" | "admin";
+type Role = 'user' | 'admin';
 
-type OrderStatus =
-  | "Unpaid" | "Placed" | "Processing" | "Shipped"
-  | "Delivered" | "Cancelled" | "Returned";
+type OrderStatus = 'Unpaid' | 'Placed' | 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled' | 'Returned';
 
-type PaymentMethod = "cod" | "online";
+type PaymentMethod = 'cod' | 'online';
 ```
 
 ---
 
 ## Status code summary
 
-| Code | Typical cause |
-|---|---|
-| `200` | OK |
-| `201` | Resource created (user, product, COD order) |
+| Code  | Typical cause                                 |
+| ----- | --------------------------------------------- |
+| `200` | OK                                            |
+| `201` | Resource created (user, product, COD order)   |
 | `400` | Validation failure or business-rule rejection |
 | `401` | Not authenticated (no cookies / deleted user) |
-| `403` | Invalid token or insufficient role |
-| `404` | Resource not found |
-| `500` | Unhandled exception |
+| `403` | Invalid token or insufficient role            |
+| `404` | Resource not found                            |
+| `500` | Unhandled exception                           |
