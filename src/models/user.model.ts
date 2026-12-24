@@ -13,6 +13,8 @@ const userSchema = new Schema<IUser>(
       default: 'user',
     },
     tokenVersion: { type: Number, default: 1 },
+    resetPasswordToken: { type: String },
+    resetPasswordExpires: { type: Date },
   },
   { timestamps: true }
 );

@@ -1,11 +1,13 @@
 import bcrypt from 'bcrypt';
 import validator from 'validator';
+import crypto from 'crypto';
 
 import User from '../models/user.model.js';
 import type { IUser } from '../types/index.js';
 import { createToken, removeToken } from '../utils/jwt.js';
-import { sendEmailQuiet } from '../utils/email.js';
+import { sendEmailQuiet, sendEmail } from '../utils/email.js';
 import { welcomeEmailTemplate, welcomeEmailText } from '../utils/email-templates.js';
+import { resetPasswordEmailTemplate } from '../utils/email-templates.js';
 
 export interface RegisterInput {
   name: string;
@@ -70,6 +72,30 @@ export const loginService = async (body: LoginInput, res: any) => {
   };
 };
 
+export const forgotPasswordService = async (email: string): Promise<{ success: boolean; message?: string }> => {
+  if (!validator.isEmail(email)) throw { status: 400, message: 'Invalid email address' };
+  
+  const user = await User.findOne({ email });
+  if (!user) return { success: true, message: 'No account found with that email' };
+  
+  const token = crypto.randomBytes(32).toString('hex');
+  user.resetPasswordToken = token;
+  user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000);
+  await user.save();
+  
+  const clientUrl = process.env.CLIENT_URL?.split(',')[0]?.trim() || 'https://rupaka.fauki.com';
+  const resetUrl = `${clientUrl}/reset-password?token=${token}`;
+  
+  await sendEmail({
+    to: email,
+    subject: 'Reset password for your Rupaka account',
+    text: `Reset your password: ${resetUrl}`,
+    html: resetPasswordEmailTemplate({ name: user.name, resetUrl }),
+  });
+  
+  return { success: true, message: 'Reset email sent' };
+};
+
 export const getUserProfileService = async (userId: string) => {
   const user = await User.findById(userId).select('-password');
   if (!user) throw { status: 400, message: 'User not found' };
@@ -121,4 +147,24 @@ export const updateUserService = async (userId: string, body: UpdateUserInput) =
 export const logoutService = (res: any) => {
   removeToken(res);
   return { success: true, message: 'Logout successful' };
+};
+
+export const resetPasswordService = async (token: string, password: string) => {
+  if (!token) throw { status: 400, message: 'Reset token is required' };
+  if (!validator.isLength(password, { min: 8 }))
+    throw { status: 400, message: 'Password must be at least 8 characters' };
+
+  const user = await User.findOne({
+    resetPasswordToken: token,
+    resetPasswordExpires: { $gt: new Date() },
+  });
+  if (!user) throw { status: 400, message: 'Invalid or expired reset token' };
+
+  user.password = await hashPassword(password);
+  user.resetPasswordToken = undefined;
+  user.resetPasswordExpires = undefined;
+  user.tokenVersion = (user.tokenVersion ?? 1) + 1;
+  await user.save();
+
+  return { success: true, message: 'Password reset successful' };
 };

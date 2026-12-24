@@ -83,6 +83,25 @@ export const updateUser: RequestHandler = async (req, res) => {
   }
 };
 
+export const resetPassword: RequestHandler = async (req, res) => {
+  try {
+    const body = req.body as { token: string; password: string };
+    const result = await userSvc.resetPasswordService(body.token, body.password);
+    return res.status(200).json(result);
+  } catch (error: unknown) {
+    const err = error as Record<string, unknown>;
+    if (typeof err.status === 'number') {
+      return res.status(err.status).json({ success: false, message: err.message as string });
+    }
+    console.error(error);
+    return res.status(500).json({
+      success: false,
+      message: 'Reset Password Failed',
+      error: (error as Error).message,
+    });
+  }
+};
+
 export const logout: RequestHandler = (_req, res) => {
   try {
     const result = userSvc.logoutService(res);
@@ -92,6 +111,25 @@ export const logout: RequestHandler = (_req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Logout Failed',
+      error: (error as Error).message,
+    });
+  }
+};
+
+export const forgotPassword: RequestHandler = async (req, res) => {
+  try {
+    const body = req.body as { email: string };
+    const result = await userSvc.forgotPasswordService(body.email);
+    return res.status(200).json(result);
+  } catch (error: unknown) {
+    const err = error as Record<string, unknown>;
+    if (typeof err.status === 'number') {
+      return res.status(err.status).json({ success: false, message: err.message as string });
+    }
+    console.error(error);
+    return res.status(500).json({
+      success: false,
+      message: 'Forgot password failed',
       error: (error as Error).message,
     });
   }
