@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 
-import * as productSvc from '../services/product.services.js';
+import * as productSvc from '@/services/product.services.js';
 
 export const addProduct: RequestHandler = async (req, res) => {
   try {

@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 
-import * as cartSvc from '../services/cart.services.js';
+import * as cartSvc from '@/services/cart.services.js';
 
 export const createCartItem: RequestHandler = async (req, res, next) => {
   const { action } = req.body as { action?: string };

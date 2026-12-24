@@ -1,7 +1,7 @@
 import express from 'express';
-import * as orderController from '../controllers/order.controller.js';
-import { checkAuth } from '../middleware/check-auth.js';
-import { apiWriteLimiter } from '../middleware/rate-limit.js';
+import * as orderController from '@/controllers/order.controller.js';
+import { checkAuth } from '@/middleware/check-auth.js';
+import { apiWriteLimiter } from '@/middleware/rate-limit.js';
 
 const router = express.Router();
 
