@@ -231,7 +231,7 @@ ecommerce-backend-express/
 
 ### Prerequisites
 
-- **Node.js 18 or newer** and npm.
+- **Node.js 18 or newer** and pnpm.
 - A **MongoDB** connection string — a local `mongod` instance or a MongoDB Atlas cluster.
 - A **Cloudinary** account (cloud name, API key, API secret) for product image uploads.
 - A **Stripe** account with a secret key for online payments (test mode keys are sufficient).
