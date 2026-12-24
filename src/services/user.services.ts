@@ -4,6 +4,8 @@ import validator from 'validator';
 import User from '../models/user.model.js';
 import type { IUser } from '../types/index.js';
 import { createToken, removeToken } from '../utils/jwt.js';
+import { sendEmailQuiet } from '../utils/email.js';
+import { welcomeEmailTemplate, welcomeEmailText } from '../utils/email-templates.js';
 
 export interface RegisterInput {
   name: string;
@@ -36,6 +38,12 @@ export const registerService = async (body: RegisterInput) => {
     throw { status: 400, message: 'Password must be at least 8 characters' };
 
   const newUser = (await User.create({ name, email, password: await hashPassword(password) })).toObject();
+  await sendEmailQuiet({
+    to: email,
+    subject: 'Welcome to Rupaka',
+    text: welcomeEmailText({ name }),
+    html: welcomeEmailTemplate({ name }),
+  });
   return {
     success: true,
     user: stripPassword(newUser),
