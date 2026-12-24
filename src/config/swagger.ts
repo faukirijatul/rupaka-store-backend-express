@@ -173,16 +173,16 @@ export const swaggerSpec = {
       },
       DeliveryData: {
         type: 'object',
-        required: ['fullName', 'phone', 'email', 'city', 'state'],
+        required: ['fullName', 'phone', 'email', 'street', 'city', 'state', 'zipCode', 'country'],
         properties: {
-          fullName: { type: 'string' },
+          fullName: { type: 'string', example: 'Budi Santoso' },
           phone: { type: 'string', example: '+6281234567890' },
           email: { type: 'string', format: 'email' },
           street: { type: 'string' },
           city: { type: 'string' },
           state: { type: 'string' },
           zipCode: { type: 'string' },
-          country: { type: 'string' },
+          country: { type: 'string', example: 'Indonesia' },
         },
       },
       OrderCreateRequest: {
@@ -244,7 +244,7 @@ export const swaggerSpec = {
                   },
                   password: {
                     type: 'string',
-                    minLength: 8,
+                    minLength: 6,
                     example: 'password123',
                   },
                 },
@@ -261,7 +261,7 @@ export const swaggerSpec = {
               user: { $ref: '#/components/schemas/User' },
             },
           }),
-          '400': errorResponse('Duplicate email, invalid email, or password shorter than 8 characters'),
+          '400': errorResponse('Duplicate email, invalid email, name too short, or invalid password'),
           '500': errorResponse('Register failed'),
         },
       },
@@ -300,6 +300,72 @@ export const swaggerSpec = {
         },
       },
     },
+
+    '/auth/forgot-password': {
+      post: {
+        tags: ['Users'],
+        summary: 'Send password reset email',
+        security: noAuth,
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email'],
+                properties: {
+                  email: { type: 'string', format: 'email', example: 'user@example.com' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': jsonResponse('Reset email sent', {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean' },
+              message: { type: 'string', example: 'Reset email sent' },
+            },
+          }),
+          '400': errorResponse('Invalid email address'),
+        },
+      },
+    },
+
+    '/auth/reset-password': {
+      post: {
+        tags: ['Users'],
+        summary: 'Reset password with token',
+        security: noAuth,
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['token', 'password'],
+                properties: {
+                  token: { type: 'string', example: 'abc123xyz' },
+                  password: { type: 'string', minLength: 8, example: 'newpass123' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': jsonResponse('Password reset successful', {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean' },
+              message: { type: 'string', example: 'Password reset successful' },
+            },
+          }),
+          '400': errorResponse('Invalid or expired reset token'),
+        },
+      },
+    },
+
     '/users/me': {
       get: {
         tags: ['Users'],
@@ -335,7 +401,7 @@ export const swaggerSpec = {
                 properties: {
                   name: { type: 'string' },
                   email: { type: 'string', format: 'email' },
-                  password: { type: 'string', minLength: 8 },
+                  password: { type: 'string', minLength: 6 },
                 },
               },
             },
@@ -720,84 +786,6 @@ export const swaggerSpec = {
           '400': errorResponse('Product ID and size are required'),
           '401': errorResponse('Unauthorized'),
           '404': errorResponse('Cart or cart line not found'),
-        },
-      },
-    },
-    '/__REMOVE_ORDER__/': {
-      get: {
-        tags: ['Orders'],
-        summary: 'List all orders (admin)',
-        description:
-          'Paginated and filterable list of all orders. Supports query params: page, limit, status, paymentMethod, payment, userId, sortBy, sortOrder.',
-        security: authRefs,
-        parameters: [
-          {
-            name: 'page',
-            in: 'query',
-            schema: { type: 'integer', minimum: 1 },
-            description: 'Page number (default 1)',
-          },
-          {
-            name: 'limit',
-            in: 'query',
-            schema: { type: 'integer', minimum: 1, maximum: 100 },
-            description: 'Items per page (default 10, max 100)',
-          },
-          {
-            name: 'status',
-            in: 'query',
-            schema: { type: 'string' },
-            description: 'Filter by status (Unpaid, Placed, Processing, Shipped, Delivered, Cancelled, Returned)',
-          },
-          {
-            name: 'paymentMethod',
-            in: 'query',
-            schema: { type: 'string' },
-            description: 'Filter by paymentMethod (cod or online)',
-          },
-          {
-            name: 'payment',
-            in: 'query',
-            schema: { type: 'string' },
-            description: 'Filter by payment status (true or false)',
-          },
-          {
-            name: 'userId',
-            in: 'query',
-            schema: { type: 'string' },
-            description: 'Filter by user ID',
-          },
-          {
-            name: 'sortBy',
-            in: 'query',
-            schema: { type: 'string' },
-            description: 'Field to sort by (default createdAt)',
-          },
-          {
-            name: 'sortOrder',
-            in: 'query',
-            schema: { type: 'string', enum: ['asc', 'desc'] },
-            description: 'Sort direction (default desc)',
-          },
-        ],
-        responses: {
-          '200': jsonResponse('All orders (paginated)', {
-            type: 'object',
-            properties: {
-              success: { type: 'boolean' },
-              total: { type: 'integer' },
-              page: { type: 'integer' },
-              pages: { type: 'integer' },
-              limit: { type: 'integer' },
-              count: { type: 'integer' },
-              orders: {
-                type: 'array',
-                items: { $ref: '#/components/schemas/Order' },
-              },
-            },
-          }),
-          '401': errorResponse('Unauthorized'),
-          '500': errorResponse('Failed to retrieve orders'),
         },
       },
     },

@@ -36,8 +36,8 @@ export const registerService = async (body: RegisterInput) => {
 
   if (await User.findOne({ email })) throw { status: 400, message: 'User already exists' };
   if (!validator.isEmail(email)) throw { status: 400, message: 'Invalid email address' };
-  if (!validator.isLength(password, { min: 8 }))
-    throw { status: 400, message: 'Password must be at least 8 characters' };
+  if (!validator.isLength(name, { min: 2 })) throw { status: 400, message: 'Name must be at least 2 characters' };
+  if (!validator.isLength(password, { min: 6 })) throw { status: 400, message: 'Password must be at least 6 characters' };
 
   const newUser = (await User.create({ name, email, password: await hashPassword(password) })).toObject();
   await sendEmailQuiet({
@@ -114,7 +114,7 @@ export const updateUserService = async (userId: string, body: UpdateUserInput) =
   const updateData: Partial<Pick<IUser, 'name' | 'email' | 'password'>> = {};
 
   if (name) {
-    if (!validator.isLength(name, { min: 1 })) throw { status: 400, message: 'Name cannot be empty' };
+    if (!validator.isLength(name, { min: 2 })) throw { status: 400, message: 'Name must be at least 2 characters' };
     updateData.name = name;
   }
 
@@ -126,8 +126,8 @@ export const updateUserService = async (userId: string, body: UpdateUserInput) =
   }
 
   if (password) {
-    if (!validator.isLength(password, { min: 8 }))
-      throw { status: 400, message: 'Password must be at least 8 characters' };
+    if (!validator.isLength(password, { min: 6 }))
+      throw { status: 400, message: 'Password must be at least 6 characters' };
     updateData.password = await hashPassword(password);
   }
 
