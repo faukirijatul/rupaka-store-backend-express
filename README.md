@@ -44,6 +44,9 @@ Related: [Frontend repository](https://github.com/faukirijatul/ecommerce-fronten
 - **Authentication & authorization** — email/password registration and login, bcrypt password
   hashing, short-lived access token plus long-lived refresh token stored in cookies, transparent
   access-token renewal inside the auth middleware, and role-based guards (`user`, `admin`).
+- **Email service** — transactional email via Resend (password reset, welcome email); missing
+  `RESEND_API_KEY` logs a message and skips delivery.
+
 - **Product catalog** — create, read, update and delete products; up to five images per product
   uploaded to Cloudinary with automatic rollback when a write fails; per-size inventory.
 - **Search, filtering, sorting and pagination** — case-insensitive text search across name and
@@ -59,8 +62,11 @@ Related: [Frontend repository](https://github.com/faukirijatul/ecommerce-fronten
   with Morgan, cookie parsing, JSON/urlencoded body parsing, 5 MB memory-buffered uploads, and
   rate limiting via `express-rate-limit` (`authLimiter`: 5 requests/minute for register/login,
   `apiWriteLimiter`: 30 writes/minute for cart/product/order write routes).
-- **Test suite** — 9 Jest suites / 76 tests covering controllers, middleware, JWT utilities and
-  test helpers, with V8 coverage reporting.
+- **Zod validation** — all write endpoints use `validate` middleware (`src/middleware/validate.ts`);
+  request bodies are parsed and validated with Zod schemas (`src/schemas/`); 400 responses with
+  human-readable error messages when validation fails.
+- **Test suite** — 12 Jest suites / 88 tests covering controllers, middleware, services,
+  JWT utilities and email templates, with V8 coverage reporting.
 
 ## Tech stack
 
@@ -79,6 +85,9 @@ Related: [Frontend repository](https://github.com/faukirijatul/ecommerce-fronten
 | `cloudinary`    | ^2.6.0       | Image hosting, transformation and deletion               |
 | `stripe`        | ^18.0.0      | Checkout session creation and payment verification       |
 | `validator`     | ^13.15.0     | Email and password length validation                     |
+| `zod`           | ^4.6.7       | Request schema validation via `validate` middleware      |
+| `express-rate-limit` | ^8.7.6  | `authLimiter` (5/min auth) and `apiWriteLimiter` (30/min writes) |
+| `swagger-ui-express` | ^5.0.1  | Interactive API docs served at `/api-docs`                |
 | `morgan`        | ^1.10.0      | HTTP request logging (`dev` format)                      |
 
 ### Development dependencies
@@ -86,7 +95,7 @@ Related: [Frontend repository](https://github.com/faukirijatul/ecommerce-fronten
 | Package            | Version           | Purpose                                               |
 | ------------------ | ----------------- | ----------------------------------------------------- |
 | `typescript`       | ^5.6.3            | Type checking and compilation to `dist/`              |
-| `tsx`              | ^4.19.2           | Watch-mode TypeScript execution for `npm run dev`     |
+| `tsx`              | ^4.19.2           | Watch-mode TypeScript execution for `pnpm dev`        |
 | `jest` / `ts-jest` | ^29.7.0 / ^29.2.5 | Test runner and TypeScript transform                  |
 | `supertest`        | ^7.0.0            | HTTP assertions (available for route-level tests)     |
 | `cross-env`        | ^7.0.3            | Cross-platform `NODE_ENV=test` for the test scripts   |
@@ -130,9 +139,9 @@ Related: [Frontend repository](https://github.com/faukirijatul/ecommerce-fronten
 
 Key architectural decisions:
 
-- **Layered by responsibility** — routes declare the URL + guard contract, controllers hold the
-  business logic, models describe persistence. There is no service layer, so controllers talk to
-  Mongoose models directly.
+- **Layered by responsibility** — routes declare the URL + guard contract, controllers delegate to
+  a thin service layer (`src/services/*.services.ts`), services own the business logic, models
+  describe persistence. Controllers stay free of Mongoose queries.
 - **Cookies over `localStorage`** — the browser never handles raw JWTs; the API issues `token`
   (5 minutes) and `refreshToken` (30 days) cookies and the frontend uses `withCredentials`.
 - **ESM with `.js` import specifiers** — source is written for `NodeNext` resolution, so relative
@@ -150,9 +159,11 @@ ecommerce-backend-express/
 │   ├── index.ts                   # Server entry point (app.listen on PORT)
 │   ├── config/
 │   │   ├── mongodb.ts             # connectDb(): mongoose.connect(DATABASE_URI)
-│   │   └── cloudinary.ts          # uploadImage(file, folder), deleteImage(public_id)
+│   │   ├── cloudinary.ts          # uploadImage(file, folder), deleteImage(public_id)
+│   │   └── swagger.ts             # OpenAPI 3.0 spec served by swagger-ui-express at /api-docs
 │   ├── controllers/
-│   │   ├── user.controller.ts     # register, login, getUserProfile, updateUser, logout
+│   │   ├── user.controller.ts     # register, login, getUserProfile, updateUser, logout,
+│   │                          # forgotPassword, resetPassword
 │   │   ├── product.controller.ts  # addProduct, getAllProducts, getProductById,
 │   │   │                          # updateProduct, deleteProduct
 │   │   ├── cart.controller.ts     # addToCart, bulkAddToCart, getCart,
@@ -164,17 +175,24 @@ ecommerce-backend-express/
 │   │   ├── check-auth.ts          # Cookie/JWT verification + silent token refresh
 │   │   ├── check-role.ts          # checkRole("admin") guard factory
 │   │   ├── multer.ts              # memoryStorage, image-only filter, 5 MB limit
+│   │   ├── validate.ts            # Zod schema validation → 400 with joined issue messages
 │   │   └── rate-limit.ts          # authLimiter (5/min for auth), apiWriteLimiter (30/min for writes)
 │   ├── models/
 │   │   ├── user.model.ts          # name, email (unique), password, role
 │   │   ├── product.model.ts       # product + embedded image/size subdocuments
 │   │   ├── cart.model.ts          # one cart per user with embedded line items
 │   │   └── order.model.ts         # order + embedded product/delivery subdocuments
+│   ├── schemas/                   # Zod request schemas
+│   │   ├── register.ts, login.ts, forgotPassword.ts, resetPassword.ts
+│   │   ├── profile.ts, placeOrder.ts, createProduct.ts
+│   │   ├── cart.ts, order.ts      # cart item/bulk/update, order/stripe verify/status
+│   │   └── index.ts               # re-exports every schema
 │   ├── routes/
-│   │   ├── user.route.ts          # /api/v1/users
+│   │   ├── user.route.ts          # /api/v1/auth/* and /api/v1/users/*
 │   │   ├── product.route.ts       # /api/v1/products
 │   │   ├── cart.route.ts          # /api/v1/cart
-│   │   └── order.route.ts         # /api/v1/order
+│   │   ├── order.route.ts         # /api/v1/orders and /api/v1/webhook
+│   │   └── health.route.ts        # /api/v1/health (DB state + uptime)
 │   ├── services/
 │   │   ├── cart.services.ts       # cart business logic (add/update/remove/bulk)
 │   │   ├── order.services.ts      # order business logic (create/stripe/verify/update)
@@ -184,11 +202,15 @@ ecommerce-backend-express/
 │   │   ├── index.ts               # Domain interfaces, request body types, enums
 │   │   └── express.d.ts           # `Request.user` augmentation
 │   └── utils/
-│       └── jwt.ts                 # createToken(user, res), removeToken(res)
+│       ├── jwt.ts                 # createToken(user, res), removeToken(res)
+│       ├── email.ts               # Resend HTTP client + sendEmailQuiet (log-only failures)
+│       └── email-templates.ts     # HTML templates (reset password, welcome)
 ├── tests/
-│   ├── controllers/               # Controller unit tests with mocked models/services
+│   ├── controllers/               # Controller unit tests (user/product/cart/order/webhook)
+│   ├── services/                  # forgot/reset password service tests
 │   ├── middleware/                # checkAuth / checkRole tests
-│   ├── utils/                     # JWT cookie helpers tests
+│   ├── utils/                     # JWT + email template tests
+│   ├── cors.test.ts               # CORS allow-list tests
 │   ├── helpers/mockExpress.ts     # Chainable req/res mocks
 │   └── setupEnv.ts                # Deterministic env for the test process
 ├── docs/                          # API reference, architecture, testing guide
@@ -209,7 +231,7 @@ ecommerce-backend-express/
 
 ### Prerequisites
 
-- **Node.js 18 or newer** and npm.
+- **Node.js 18 or newer** and pnpm.
 - A **MongoDB** connection string — a local `mongod` instance or a MongoDB Atlas cluster.
 - A **Cloudinary** account (cloud name, API key, API secret) for product image uploads.
 - A **Stripe** account with a secret key for online payments (test mode keys are sufficient).
@@ -218,7 +240,7 @@ ecommerce-backend-express/
 
 ```bash
 # in the repository root
-npm install
+pnpm install
 ```
 
 ### Configuration
@@ -231,7 +253,7 @@ cp .env.example .env
 ### Run the development server
 
 ```bash
-npm run dev
+pnpm dev
 # → Database connected
 # → Server running on port 8500
 ```
@@ -246,8 +268,8 @@ curl http://localhost:8500/
 ### Build and run for production
 
 ```bash
-npm run build      # tsc -p tsconfig.json → dist/
-npm start          # node dist/index.js
+pnpm build         # lint + typecheck + tsc -p tsconfig.json → dist/
+pnpm start         # node dist/index.js
 ```
 
 > The application connects to MongoDB as a side effect of importing `src/app.ts`. If
@@ -258,7 +280,7 @@ npm start          # node dist/index.js
 
 | Variable                   | Required                | Example                            | Description                                                                              |
 | -------------------------- | ----------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------- |
-| `PORT`                     | no                      | `8500`                             | HTTP port for `npm run dev` / `npm start`. Defaults to `8500`.                           |
+| `PORT`                     | no                      | `8500`                             | HTTP port for `pnpm dev` / `pnpm start`. Defaults to `8500`.                           |
 | `NODE_ENV`                 | recommended             | `development`                      | `production` enables `secure`, `httpOnly`, `sameSite=none` cookies.                      |
 | `CLIENT_URL`               | yes (production)        | `http://localhost:5173`            | Comma-separated CORS allow-list. Requests without an `Origin` header are always allowed. |
 | `ORIGIN`                   | yes for Stripe          | `http://localhost:5173`            | Frontend origin used to build Stripe `success_url` and `cancel_url`.                     |
@@ -269,6 +291,8 @@ npm start          # node dist/index.js
 | `JWT_SECRET`               | yes                     | `long-random-string`               | Signing key for the 5-minute access token.                                               |
 | `JWT_REFRESH_TOKEN_SECRET` | yes                     | `another-random-string`            | Signing key for the 30-day refresh token.                                                |
 | `STRIPE_SECRET_KEY`        | yes for online payments | `sk_test_...`                      | Used to create and retrieve Stripe Checkout sessions.                                    |
+| `RESEND_API_KEY`           | optional (emails)       | `re_...`                           | Resend API key for transactional email (password reset). Missing key logs and skips.     |
+| `EMAIL_FROM`               | optional (emails)       | `Rupaka <no-reply@mail.fauki.com>` | From address for transactional email.                                                   |
 
 > Never commit a populated `.env`. `.env.example` is the documented template and only contains
 > placeholder values.
@@ -279,18 +303,22 @@ npm start          # node dist/index.js
 
 | Script                    | Command                                   | Description                                                     |
 | ------------------------- | ----------------------------------------- | --------------------------------------------------------------- |
-| `npm run dev`             | `tsx watch src/index.ts`                  | Start the API with hot reload on port `8500`.                   |
-| `npm run build`           | `tsc -p tsconfig.json`                    | Type-check and emit JavaScript to `dist/`.                      |
-| `npm start`               | `node dist/index.js`                      | Run the compiled build (requires `npm run build` first).        |
-| `npm run typecheck`       | `tsc -p tsconfig.json --noEmit`           | Type-check application sources only.                            |
-| `npm run typecheck:tests` | `tsc -p tsconfig.jest.json --noEmit`      | Type-check `src/` **and** `tests/` with the Jest configuration. |
-| `npm test`                | `cross-env NODE_ENV=test jest`            | Run the Jest suite once.                                        |
-| `npm run test:coverage`   | `cross-env NODE_ENV=test jest --coverage` | Run the suite and print a coverage table for `src/**/*.ts`.     |
+| `pnpm dev`                | `tsx watch src/index.ts`                  | Start the API with hot reload on port `8500`.                   |
+| `pnpm build`              | `pnpm lint && pnpm typecheck && tsc -p tsconfig.json` | Lint, type-check, and emit JavaScript to `dist/`.        |
+| `pnpm start`              | `node dist/index.js`                      | Run the compiled build (requires `pnpm build` first).          |
+| `pnpm typecheck`          | `tsc -p tsconfig.json --noEmit`           | Type-check application sources only.                            |
+| `pnpm typecheck:tests`    | `tsc -p tsconfig.jest.json --noEmit`      | Type-check `src/` **and** `tests/` with the Jest configuration. |
+| `pnpm lint`               | `eslint src/ --max-warnings 0`           | Lint application sources.                                       |
+| `pnpm lint:fix`           | `eslint src/ --fix`                       | Lint and auto-fix.                                              |
+| `pnpm format`             | `prettier --check src/`                  | Check formatting.                                              |
+| `pnpm format:fix`         | `prettier --write src/`                  | Apply formatting.                                             |
+| `pnpm test`                | `cross-env NODE_ENV=test jest`            | Run the Jest suite once.                                        |
+| `pnpm test:coverage`      | `cross-env NODE_ENV=test jest --coverage` | Run the suite and print a coverage table for `src/**/*.ts`.     |
 
 Recommended pre-commit gate:
 
 ```bash
-npm run typecheck && npm run typecheck:tests && npm test
+pnpm typecheck && pnpm typecheck:tests && pnpm test
 ```
 
 ---
@@ -302,10 +330,13 @@ the service and its route groups.
 
 | Group    | Base path          | Auth     | Endpoints                                                                                                         |
 | -------- | ------------------ | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| Users    | `/api/v1/users`    | Mixed    | `POST /register`, `POST /login`, `GET /me`, `PUT /profile`, `DELETE /logout`                                      |
+| Auth     | `/api/v1/auth`     | Mixed    | `POST /register`, `POST /login`, `POST /forgot-password`, `POST /reset-password`, `POST /logout`                  |
+| Users    | `/api/v1/users`    | Required | `GET /me`, `PUT /profile`                                                                                          |
 | Products | `/api/v1/products` | Mixed    | `POST /`, `GET /`, `GET /:id`, `PUT /:id`, `DELETE /:id`                                                          |
-| Cart     | `/api/v1/cart`     | Required | `POST /add`, `POST /bulk-add`, `GET /`, `PUT /update`, `DELETE /remove/:productId/:size`                          |
-| Orders   | `/api/v1/order`    | Required | `POST /cod`, `POST /stripe`, `POST /verify-stripe`, `GET /user-orders`, `GET /`, `GET /:orderId`, `PUT /:orderId` |
+| Cart     | `/api/v1/cart`     | Required | `POST /` (single or bulk body), `GET /`, `PUT /`, `DELETE /products/:productId/:size`                               |
+| Orders   | `/api/v1/orders`   | Required | `POST /`, `GET /`, `GET /all`, `POST /verify-stripe`, `GET /:orderId`, `PUT /:orderId`                              |
+| Webhook  | `/api/v1/webhook`  | Stripe signature | `POST /` — Stripe Checkout completion webhook (raw body)                                                  |
+| Health   | `/api/v1/health`   | Public   | `GET /` — database connection state + uptime                                                                       |
 
 Roles:
 
@@ -321,11 +352,11 @@ case.
 
 ```bash
 # Register, then capture the cookies issued on login
-curl -c cookies.txt -X POST http://localhost:8500/api/v1/users/register \
+curl -c cookies.txt -X POST http://localhost:8500/api/v1/auth/register \
   -H "Content-Type: application/json" \
   -d '{"name":"Admin","email":"admin@rupaka.test","password":"password123"}'
 
-curl -c cookies.txt -X POST http://localhost:8500/api/v1/users/login \
+curl -c cookies.txt -X POST http://localhost:8500/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@rupaka.test","password":"password123"}'
 
@@ -385,7 +416,7 @@ User ── 1:N ──► Order ── products[] ──► Product (ref)
 
 | Model     | Collection | Key fields                                                                                                         | Notes                                                                                         |
 | --------- | ---------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `User`    | `users`    | `name`, `email` (unique), `password`, `role`                                                                       | `role` enum `user`\|`admin`, default `user`; timestamps.                                      |
+| `User`    | `users`    | `name`, `email` (unique), `password`, `role`, `resetPasswordToken`, `resetPasswordExpires`                        | `role` enum `user`\|`admin`, default `user`; timestamps.                                      |
 | `Product` | `products` | `name`, `description`, `price`, `image[]`, `category`, `subCategory`, `sizes[]`, `sold`                            | `image[]` = `{ public_id, url }`; `sizes[]` = `{ size, quantity }`; `sold` defaults to `0`.   |
 | `Cart`    | `carts`    | `user` (ref), `products[]`                                                                                         | One cart per user, created lazily on first add; line items deduplicated by `(product, size)`. |
 | `Order`   | `orders`   | `user`, `products[]`, `amount`, `deliveryFee`, `totalAmount`, `status`, `deliveryData`, `paymentMethod`, `payment` | `paymentMethod` enum `cod`\|`online`; `status` default `Placed`.                              |
@@ -441,11 +472,11 @@ Notes:
 | Env       | `tests/setupEnv.ts` sets `NODE_ENV=test` and dummy credentials before any import |
 | Coverage  | `collectCoverageFrom: src/**/*.ts` (excludes `src/index.ts` and `src/types/**`)  |
 
-Current status: **7 suites, 82 tests passing**.
+Current status: **12 suites, 88 tests passing**.
 
 ```bash
-npm test               # run once
-npm run test:coverage  # run with coverage table
+pnpm test               # run once
+pnpm test:coverage      # run with coverage table
 ```
 
 Test suites:
@@ -455,10 +486,15 @@ Test suites:
 | `tests/controllers/user.controller.test.ts`    | Register/login validation, password hashing, profile read/update, logout               |
 | `tests/controllers/product.controller.test.ts` | CRUD, search/filter/sort/pagination, Cloudinary rollback                               |
 | `tests/controllers/cart.controller.test.ts`    | Add/bulk add/update/remove, stock validation, cart creation                            |
-| `tests/controllers/order.controller.test.ts`   | COD and Stripe checkout, stock validation, verification, admin listing, status updates |
+| `tests/controllers/order.controller.test.ts`   | Order creation, stock validation, verification, admin listing, status updates          |
+| `tests/controllers/webhook.test.ts`            | Stripe webhook signature handling and payment status update                            |
+| `tests/services/user.services.forgot.test.ts`  | Forgot-password token issuance and email dispatch                                      |
+| `tests/services/user.services.reset.test.ts`   | Reset-password token verification and password update                                  |
 | `tests/middleware/check-auth.test.ts`          | Missing cookies, valid access token, refresh flow, invalid token                       |
 | `tests/middleware/check-role.test.ts`          | Role guard allow/deny                                                                  |
 | `tests/utils/jwt.test.ts`                      | Cookie issuance and removal                                                            |
+| `tests/utils/email-templates.test.ts`          | Reset-password/welcome template rendering                                              |
+| `tests/cors.test.ts`                           | CORS allow-list behaviour in dev and production                                        |
 
 See [`docs/TESTING.md`](docs/TESTING.md) for the mocking strategy and a template for new tests.
 
@@ -492,8 +528,8 @@ Deployment checklist:
 For a traditional Node host (Render, Railway, Fly.io, a VM):
 
 ```bash
-npm ci
-npm run build
+pnpm install --frozen-lockfile
+pnpm build
 NODE_ENV=production node dist/index.js
 ```
 
@@ -516,8 +552,9 @@ contributors do not mistake them for accidental behaviour.
   returns `400`; removal must go through `DELETE /cart/remove/:productId/:size`.
 - **No cart uniqueness index.** `Cart.findOne({ user })` assumes one cart per user; a unique index on
   `user` would enforce it at the database level.
-- **No request-schema validation layer.** Validation is imperative inside controllers (for example
-  `validator.isEmail`), so malformed payloads are only caught where explicitly handled.
+- **Request schema validation** — all write endpoints use the `validate` middleware (`src/middleware/validate.ts`);
+  bodies are parsed with Zod schemas (`src/schemas/`) and rejected with 400 and joined error messages
+  when invalid.
 - **No global error handler / 404 handler.** Unknown routes fall through to Express's default HTML
   response, and unhandled async errors are handled per controller.
 - **`connectDb()` swallows connection errors.** Startup logs the failure without exiting, which is
