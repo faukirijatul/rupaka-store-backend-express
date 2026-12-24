@@ -46,9 +46,9 @@ const allowedOrigins = (() => {
 const isLocalhostOrigin = (origin: string): boolean => {
   return (
     origin === 'http://localhost' ||
+    /^http:\/\/localhost:\d+$/.test(origin) ||
     origin === 'http://127.0.0.1' ||
     origin === 'http://::1' ||
-    origin === 'http://localhost:3000' ||
     origin === 'http://127.0.0.1:3000'
   );
 };
