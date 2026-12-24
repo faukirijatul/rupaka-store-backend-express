@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 
-import * as orderSvc from '../services/order.services.js';
-import type { CreateOrderBody, VerifyStripeBody } from '../types/index.js';
+import * as orderSvc from '@/services/order.services.js';
+import type { CreateOrderBody, VerifyStripeBody } from '@/types/index.js';
 
 export const createOrder: RequestHandler = async (req, res) => {
   try {

@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import type { CookieOptions, Response } from 'express';
 import type { HydratedDocument } from 'mongoose';
 
-import type { IUser } from '../types/index.js';
+import type { IUser } from '@/types/index.js';
 
 const isProduction = process.env.NODE_ENV === 'production';
 

@@ -1,9 +1,9 @@
 import express from 'express';
-import * as productController from '../controllers/product.controller.js';
-import upload from '../middleware/multer.js';
-import { checkRole } from '../middleware/check-role.js';
-import { checkAuth } from '../middleware/check-auth.js';
-import { apiWriteLimiter } from '../middleware/rate-limit.js';
+import * as productController from '@/controllers/product.controller.js';
+import upload from '@/middleware/multer.js';
+import { checkRole } from '@/middleware/check-role.js';
+import { checkAuth } from '@/middleware/check-auth.js';
+import { apiWriteLimiter } from '@/middleware/rate-limit.js';
 
 const router = express.Router();
 

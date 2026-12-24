@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 
-import * as userSvc from '../services/user.services.js';
+import * as userSvc from '@/services/user.services.js';
 
 export const register: RequestHandler = async (req, res) => {
   try {

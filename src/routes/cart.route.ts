@@ -1,7 +1,7 @@
 import express from 'express';
-import * as cartController from '../controllers/cart.controller.js';
-import { checkAuth } from '../middleware/check-auth.js';
-import { apiWriteLimiter } from '../middleware/rate-limit.js';
+import * as cartController from '@/controllers/cart.controller.js';
+import { checkAuth } from '@/middleware/check-auth.js';
+import { apiWriteLimiter } from '@/middleware/rate-limit.js';
 
 const router = express.Router();
 

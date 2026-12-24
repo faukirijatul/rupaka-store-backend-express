@@ -1,8 +1,8 @@
 import type { UploadApiResponse } from 'cloudinary';
 
-import Product from '../models/product.model.js';
-import { uploadImage, deleteImage } from '../config/cloudinary.js';
-import type { IProduct, IProductImage, IProductSize } from '../types/index.js';
+import Product from '@/models/product.model.js';
+import { uploadImage, deleteImage } from '@/config/cloudinary.js';
+import type { IProduct, IProductImage, IProductSize } from '@/types/index.js';
 
 const MAX_LIMIT = 100;
 const PRODUCT_IMAGE_FOLDER = 'rupaka/products';

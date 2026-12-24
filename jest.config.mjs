@@ -6,7 +6,9 @@ export default {
   setupFiles: ['<rootDir>/tests/setupEnv.ts'],
   // Source files import sibling modules with a ".js" extension (NodeNext/ESM style).
   // Jest runs the compiled CommonJS output, so strip the extension before resolution.
+  // Path alias @/ maps to src/.
   moduleNameMapper: {
+    '^@/(.+)\.js$': '<rootDir>/src/$1',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   transform: {

@@ -1,6 +1,6 @@
 import mongoose, { Schema } from 'mongoose';
 
-import type { IProduct, IProductImage, IProductSize } from '../types/index.js';
+import type { IProduct, IProductImage, IProductSize } from '@/types/index.js';
 
 const imageSchema = new Schema<IProductImage>(
   {
