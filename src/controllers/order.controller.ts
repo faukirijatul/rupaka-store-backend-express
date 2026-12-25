@@ -2,174 +2,94 @@ import type { RequestHandler } from 'express';
 
 import * as orderSvc from '@/services/order.services.js';
 import type { CreateOrderBody, VerifyStripeBody } from '@/types/index.js';
+import { AppError } from '@/utils/app-error.js';
+import { asyncHandler } from '@/utils/async-handler.js';
 
-export const createOrder: RequestHandler = async (req, res) => {
-  try {
-    const userId = req.user!._id.toString();
-    const body = req.body as CreateOrderBody;
+export const createOrder: RequestHandler = asyncHandler(async (req, res) => {
+  const userId = req.user!._id.toString();
+  const body = req.body as CreateOrderBody;
 
-    if (!body.paymentMethod) {
-      return res.status(400).json({
-        success: false,
-        message: 'paymentMethod is required (cod or online)',
-      });
-    }
+  if (!body.paymentMethod) {
+    throw new AppError(400, 'paymentMethod is required (cod or online)');
+  }
 
-    if (body.paymentMethod === 'cod') {
-      const order = await orderSvc.createCODOrder(userId, body);
-      return res.status(201).json({ success: true, message: 'Order created successfully', order });
-    }
+  if (body.paymentMethod === 'cod') {
+    const order = await orderSvc.createCODOrder(userId, body);
+    return res.status(201).json({ success: true, message: 'Order created successfully', order });
+  }
 
-    if (body.paymentMethod === 'online') {
-      const result = await orderSvc.createOnlineOrder(userId, body);
-      return res.status(200).json({
-        success: true,
-        message: 'Stripe checkout session created',
-        url: result.session.url,
-      });
-    }
-
-    return res.status(400).json({
-      success: false,
-      message: "Invalid paymentMethod. Use 'cod' or 'online'",
-    });
-  } catch (error: unknown) {
-    const err = error as Record<string, unknown>;
-    if (typeof err.status === 'number') {
-      const response: Record<string, unknown> = {
-        success: false,
-        message: err.message as string,
-      };
-      if (err.unavailableProducts !== undefined) {
-        response.unavailableProducts = err.unavailableProducts;
-      }
-      return res.status(err.status).json(response);
-    }
-    console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Create Order Failed',
-      error: (error as Error).message,
+  if (body.paymentMethod === 'online') {
+    const result = await orderSvc.createOnlineOrder(userId, body);
+    return res.status(200).json({
+      success: true,
+      message: 'Stripe checkout session created',
+      url: result.session.url,
     });
   }
-};
 
-export const stripeVerify: RequestHandler = async (req, res) => {
-  try {
-    const userId = req.user!._id.toString();
-    const { orderId, session_id } = req.body as VerifyStripeBody;
-    const order = await orderSvc.verifyStripePayment(userId, orderId, session_id);
-    return res.status(200).json({ success: true, message: 'Payment Verified', order });
-  } catch (error: unknown) {
-    const err = error as Record<string, unknown>;
-    if (typeof err.status === 'number') {
-      return res.status(err.status).json({ success: false, message: err.message as string });
-    }
-    console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Stripe Verify Failed',
-      error: (error as Error).message,
-    });
-  }
-};
+  throw new AppError(400, "Invalid paymentMethod. Use 'cod' or 'online'");
+});
 
-export const stripeWebhook: RequestHandler = async (req, res) => {
+export const stripeVerify: RequestHandler = asyncHandler(async (req, res) => {
+  const userId = req.user!._id.toString();
+  const { orderId, session_id } = req.body as VerifyStripeBody;
+  const order = await orderSvc.verifyStripePayment(userId, orderId, session_id);
+  return res.status(200).json({ success: true, message: 'Payment Verified', order });
+});
+
+export const stripeWebhook: RequestHandler = async (req, res, next) => {
   const sigHeader = req.headers['stripe-signature'];
-  if (!sigHeader) return res.status(400).send('Missing Stripe-Signature header');
+  if (!sigHeader) {
+    res.status(400).send('Missing Stripe-Signature header');
+    return;
+  }
 
   try {
     const event = orderSvc.constructWebhookEvent(req.body, sigHeader as string);
     const result = await orderSvc.handleStripeWebhookEvent(event);
-    return res.status(200).json(result);
+    res.status(200).json(result);
   } catch (err: unknown) {
     const error = err as Error;
     if (error.message?.includes('stripe')) {
-      return res.status(400).send(`Webhook Error: ${error.message}`);
+      res.status(400).send(`Webhook Error: ${error.message}`);
+      return;
     }
-    console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Stripe Verify Failed',
-      error: error.message,
-    });
+    next(err);
   }
 };
 
-export const getUserOrders: RequestHandler = async (req, res) => {
-  try {
-    const userId = req.user!._id.toString();
-    const result = await orderSvc.getUserOrdersService(userId);
-    return res.status(200).json(result);
-  } catch (error) {
-    console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to retrieve orders',
-      error: (error as Error).message,
-    });
+export const getUserOrders: RequestHandler = asyncHandler(async (req, res) => {
+  const userId = req.user!._id.toString();
+  const result = await orderSvc.getUserOrdersService(userId);
+  return res.status(200).json(result);
+});
+
+export const getAllOrders: RequestHandler = asyncHandler(async (req, res) => {
+  const result = await orderSvc.getAllOrdersService(req.query as Record<string, unknown>);
+  return res.status(200).json(result);
+});
+
+export const getOrderById: RequestHandler = asyncHandler(async (req, res) => {
+  const { orderId } = req.params;
+  const userId = req.user!._id.toString();
+  const isAdmin = req.user!.role === 'admin';
+
+  const order = await orderSvc.getOrderByIdService(orderId, userId, isAdmin);
+  return res.status(200).json({ success: true, order });
+});
+
+export const updateOrderStatus: RequestHandler = asyncHandler(async (req, res) => {
+  const { orderId } = req.params;
+  const { status } = req.body as { status: string };
+
+  if (!orderId) {
+    throw new AppError(400, 'Order ID is required');
   }
-};
 
-export const getAllOrders: RequestHandler = async (req, res) => {
-  try {
-    const result = await orderSvc.getAllOrdersService(req.query as Record<string, unknown>);
-    return res.status(200).json(result);
-  } catch (error) {
-    console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to retrieve orders',
-      error: (error as Error).message,
-    });
-  }
-};
-
-export const getOrderById: RequestHandler = async (req, res) => {
-  try {
-    const { orderId } = req.params;
-    const userId = req.user!._id.toString();
-    const isAdmin = req.user!.role === 'admin';
-
-    const order = await orderSvc.getOrderByIdService(orderId, userId, isAdmin);
-    return res.status(200).json({ success: true, order });
-  } catch (error: unknown) {
-    const err = error as Record<string, unknown>;
-    if (typeof err.status === 'number') {
-      return res.status(err.status).json({ success: false, message: err.message as string });
-    }
-    console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to retrieve order',
-      error: (error as Error).message,
-    });
-  }
-};
-
-export const updateOrderStatus: RequestHandler = async (req, res) => {
-  try {
-    const { orderId } = req.params;
-    const { status } = req.body as { status: string };
-
-    if (!orderId) return res.status(400).json({ success: false, message: 'Order ID is required' });
-
-    const updatedOrder = await orderSvc.updateOrderStatusService(orderId, status as any);
-    return res.status(200).json({
-      success: true,
-      message: 'Order status updated successfully',
-      order: updatedOrder,
-    });
-  } catch (error: unknown) {
-    const err = error as Record<string, unknown>;
-    if (typeof err.status === 'number') {
-      return res.status(err.status).json({ success: false, message: err.message as string });
-    }
-    console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to update order status',
-      error: (error as Error).message,
-    });
-  }
-};
+  const updatedOrder = await orderSvc.updateOrderStatusService(orderId, status as any);
+  return res.status(200).json({
+    success: true,
+    message: 'Order status updated successfully',
+    order: updatedOrder,
+  });
+});

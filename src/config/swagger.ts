@@ -45,7 +45,7 @@ export const swaggerSpec = {
           message: { type: 'string' },
           error: {
             type: 'string',
-            description: 'Raw exception message (5xx only)',
+            description: 'Raw exception message (5xx in non-production environments only)',
           },
         },
       },

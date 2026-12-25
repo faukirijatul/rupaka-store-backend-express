@@ -16,7 +16,7 @@ jest.mock('../../src/services/cart.services.js', () => ({
   updateCartItemService: jest
     .fn()
     .mockImplementation(async (_userId: string, productId: string, size: string, quantity: number) => {
-      if (!productId || !size || !quantity)
+      if (!productId || !size || quantity === undefined || quantity === null)
         throw { status: 400, message: 'Product ID, size and quantity are required' };
       return { success: true, message: 'Cart updated', cart: { _id: 'cart-1', products: [] } };
     }),
@@ -26,11 +26,12 @@ jest.mock('../../src/services/cart.services.js', () => ({
   }),
 }));
 
-// eslint-disable-next-line import/first
 import * as cartSvc from '../../src/services/cart.services.js';
 
 const USER_ID = '64b7f1a2c3d4e5f607182930';
 const PRODUCT_ID = '64b7f1a2c3d4e5f607182931';
+
+const flushAsync = () => new Promise((resolve) => setImmediate(resolve));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -38,14 +39,15 @@ beforeEach(() => {
 
 describe('controllers/cart.controller', () => {
   describe('addToCart', () => {
-    it('responds 400 when required fields are missing', async () => {
+    it('forwards 400 error to next when required fields are missing', async () => {
       const req = createMockRequest({ user: { _id: USER_ID }, body: { productId: PRODUCT_ID } });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await cartController.addToCart(req, res, jest.fn());
+      await cartController.addToCart(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(getLastJsonBody(res)).toEqual({ success: false, message: 'Product ID, size and quantity are required' });
+      expect(next).toHaveBeenCalledWith({ status: 400, message: 'Product ID, size and quantity are required' });
     });
 
     it('creates a cart when the user does not have one', async () => {
@@ -56,6 +58,7 @@ describe('controllers/cart.controller', () => {
       const res = createMockResponse();
 
       await cartController.addToCart(req, res, jest.fn());
+      await flushAsync();
 
       expect(cartSvc.addToCartService).toHaveBeenCalledWith(USER_ID, { productId: PRODUCT_ID, size: 'M', quantity: 2 });
       expect(res.status).toHaveBeenCalledWith(200);
@@ -70,35 +73,39 @@ describe('controllers/cart.controller', () => {
       const res = createMockResponse();
 
       await cartController.addToCart(req, res, jest.fn());
+      await flushAsync();
 
       expect(res.status).toHaveBeenCalledWith(200);
     });
 
-    it('responds 500 when the database throws', async () => {
-      (cartSvc.addToCartService as jest.Mock).mockRejectedValueOnce(new Error('db down'));
+    it('forwards error to next when the database throws', async () => {
+      const err = new Error('db down');
+      (cartSvc.addToCartService as jest.Mock).mockRejectedValueOnce(err);
 
       const req = createMockRequest({
         user: { _id: USER_ID },
         body: { productId: PRODUCT_ID, size: 'M', quantity: 1 },
       });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await cartController.addToCart(req, res, jest.fn());
+      await cartController.addToCart(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(500);
-      expect(getLastJsonBody(res)).toMatchObject({ success: false, message: 'Failed add to cart' });
+      expect(next).toHaveBeenCalledWith(err);
     });
   });
 
   describe('bulkAddToCart', () => {
-    it('responds 400 when the products array is missing', async () => {
+    it('forwards 400 error to next when the products array is missing', async () => {
       const req = createMockRequest({ user: { _id: USER_ID }, body: { products: [] } });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await cartController.bulkAddToCart(req, res, jest.fn());
+      await cartController.bulkAddToCart(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(getLastJsonBody(res)).toMatchObject({ message: 'Products array is required' });
+      expect(next).toHaveBeenCalledWith({ status: 400, message: 'Products array is required' });
     });
 
     it('skips invalid items and adds the valid ones', async () => {
@@ -109,23 +116,27 @@ describe('controllers/cart.controller', () => {
       const res = createMockResponse();
 
       await cartController.bulkAddToCart(req, res, jest.fn());
+      await flushAsync();
 
       expect(cartSvc.bulkAddToCartService).toHaveBeenCalled();
       expect(res.status).toHaveBeenCalledWith(200);
     });
 
-    it('responds 500 when the database throws', async () => {
-      (cartSvc.bulkAddToCartService as jest.Mock).mockRejectedValueOnce(new Error('db down'));
+    it('forwards error to next when the database throws', async () => {
+      const err = new Error('db down');
+      (cartSvc.bulkAddToCartService as jest.Mock).mockRejectedValueOnce(err);
 
       const req = createMockRequest({
         user: { _id: USER_ID },
         body: { products: [{ productId: PRODUCT_ID, size: 'M', quantity: 1 }] },
       });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await cartController.bulkAddToCart(req, res, jest.fn());
+      await cartController.bulkAddToCart(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(500);
+      expect(next).toHaveBeenCalledWith(err);
     });
   });
 
@@ -135,6 +146,7 @@ describe('controllers/cart.controller', () => {
       const res = createMockResponse();
 
       await cartController.getCart(req, res, jest.fn());
+      await flushAsync();
 
       expect(cartSvc.getCartService).toHaveBeenCalledWith(USER_ID);
       expect(res.status).toHaveBeenCalledWith(200);
@@ -150,19 +162,22 @@ describe('controllers/cart.controller', () => {
       const res = createMockResponse();
 
       await cartController.getCart(req, res, jest.fn());
+      await flushAsync();
 
       expect(getLastJsonBody(res)).toMatchObject({ success: true });
     });
   });
 
   describe('updateCartItem', () => {
-    it('responds 400 when required fields are missing', async () => {
+    it('forwards 400 error to next when required fields are missing', async () => {
       const req = createMockRequest({ user: { _id: USER_ID }, body: { productId: PRODUCT_ID } });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await cartController.updateCartItem(req, res, jest.fn());
+      await cartController.updateCartItem(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(400);
+      expect(next).toHaveBeenCalledWith({ status: 400, message: 'Product ID, size and quantity are required' });
     });
 
     it('removes the item when the quantity drops below zero', async () => {
@@ -173,6 +188,7 @@ describe('controllers/cart.controller', () => {
       const res = createMockResponse();
 
       await cartController.updateCartItem(req, res, jest.fn());
+      await flushAsync();
 
       expect(cartSvc.updateCartItemService).toHaveBeenCalledWith(USER_ID, PRODUCT_ID, 'M', -1);
       expect(res.status).toHaveBeenCalledWith(200);
@@ -186,32 +202,35 @@ describe('controllers/cart.controller', () => {
       const res = createMockResponse();
 
       await cartController.updateCartItem(req, res, jest.fn());
+      await flushAsync();
 
       expect(res.status).toHaveBeenCalledWith(200);
     });
   });
 
   describe('removeFromCart', () => {
-    it('responds 400 when the size param is missing', async () => {
+    it('forwards 400 error to next when the size param is missing', async () => {
       const req = createMockRequest({ user: { _id: USER_ID }, params: { productId: PRODUCT_ID } });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await cartController.removeFromCart(req, res, jest.fn());
+      await cartController.removeFromCart(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(400);
+      expect(next).toHaveBeenCalledWith({ status: 400, message: 'Product ID and size are required' });
     });
 
-    it('responds 404 when the item is not inside the cart', async () => {
-      (cartSvc.removeFromCartService as jest.Mock).mockRejectedValueOnce({
-        status: 404,
-        message: 'Product not found in cart',
-      });
+    it('forwards 404 error to next when the item is not inside the cart', async () => {
+      const err = { status: 404, message: 'Product not found in cart' };
+      (cartSvc.removeFromCartService as jest.Mock).mockRejectedValueOnce(err);
       const req = createMockRequest({ user: { _id: USER_ID }, params: { productId: PRODUCT_ID, size: 'M' } });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await cartController.removeFromCart(req, res, jest.fn());
+      await cartController.removeFromCart(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(404);
+      expect(next).toHaveBeenCalledWith(err);
     });
 
     it('removes the item and returns the refreshed cart', async () => {
@@ -219,6 +238,7 @@ describe('controllers/cart.controller', () => {
       const res = createMockResponse();
 
       await cartController.removeFromCart(req, res, jest.fn());
+      await flushAsync();
 
       expect(cartSvc.removeFromCartService).toHaveBeenCalledWith(USER_ID, PRODUCT_ID, 'M');
       expect(res.status).toHaveBeenCalledWith(200);

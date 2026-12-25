@@ -19,8 +19,9 @@ jest.mock('../../src/services/user.services.js', () => ({
   logoutService: jest.fn().mockReturnValue({ success: true, message: 'Logout successful' }),
 }));
 
-// eslint-disable-next-line import/first
 import * as userSvc from '../../src/services/user.services.js';
+
+const flushAsync = () => new Promise((resolve) => setImmediate(resolve));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -28,54 +29,82 @@ beforeEach(() => {
 
 describe('controllers/user.controller', () => {
   describe('register', () => {
-    it('responds 400 when already registered', async () => {
+    it('forwards 400 error to next when already registered', async () => {
       const req = createMockRequest({
         body: { name: 'Budi', email: 'banned@test.com', password: 'strongpassword123' },
       });
       const res = createMockResponse();
-      await userController.register(req, res);
-      expect(res.status).toHaveBeenCalledWith(400);
+      const next = jest.fn();
+
+      await userController.register(req, res, next);
+      await flushAsync();
+
+      expect(next).toHaveBeenCalledWith({ status: 400, message: 'User already exists' });
     });
-    it('responds 400 for short password', async () => {
+
+    it('forwards 400 error to next for short password', async () => {
       const req = createMockRequest({ body: { name: 'Budi', email: 'a@b.com', password: 'short' } });
       const res = createMockResponse();
-      await userController.register(req, res);
-      expect(res.status).toHaveBeenCalledWith(400);
+      const next = jest.fn();
+
+      await userController.register(req, res, next);
+      await flushAsync();
+
+      expect(next).toHaveBeenCalledWith({ status: 400, message: 'Password must be at least 8 characters' });
     });
+
     it('creates the user successfully', async () => {
       const req = createMockRequest({ body: { name: 'Budi', email: 'budi@test.com', password: 'strongpassword123' } });
       const res = createMockResponse();
-      await userController.register(req, res);
+
+      await userController.register(req, res, jest.fn());
+      await flushAsync();
+
       expect(res.status).toHaveBeenCalledWith(201);
       expect(getLastJsonBody(res).user).not.toHaveProperty('password');
     });
   });
 
   describe('login', () => {
-    it('responds 400 when user not found', async () => {
-      (userSvc.loginService as jest.Mock).mockRejectedValueOnce({ status: 400, message: 'Invalid email or password' });
+    it('forwards 400 error to next when user not found', async () => {
+      const err = { status: 400, message: 'Invalid email or password' };
+      (userSvc.loginService as jest.Mock).mockRejectedValueOnce(err);
       const req = createMockRequest({ body: { email: 'noone@test.com', password: 'password' } });
       const res = createMockResponse();
-      await userController.login(req, res);
-      expect(res.status).toHaveBeenCalledWith(400);
+      const next = jest.fn();
+
+      await userController.login(req, res, next);
+      await flushAsync();
+
+      expect(next).toHaveBeenCalledWith(err);
     });
+
     it('sets auth cookies on success', async () => {
       const req = createMockRequest({ body: { email: 'budi@test.com', password: 'strongpassword123' } });
       const res = createMockResponse();
-      await userController.login(req, res);
+
+      await userController.login(req, res, jest.fn());
+      await flushAsync();
+
       expect(res.cookie).toHaveBeenCalled();
       expect(getLastJsonBody(res)).toMatchObject({ success: true, user: { name: 'Budi' } });
     });
   });
 
   describe('getUserProfile', () => {
-    it('responds 400 when missing', async () => {
-      (userSvc.getUserProfileService as jest.Mock).mockRejectedValueOnce({ status: 400, message: 'User not found' });
+    it('forwards 400 error to next when missing', async () => {
+      const err = { status: 400, message: 'User not found' };
+      (userSvc.getUserProfileService as jest.Mock).mockRejectedValueOnce(err);
       const req = createMockRequest({ user: { _id: 'u1' } });
       const res = createMockResponse();
-      await userController.getUserProfile(req, res);
-      expect(res.status).toHaveBeenCalledWith(400);
+      const next = jest.fn();
+
+      await userController.getUserProfile(req, res, next);
+      await flushAsync();
+
+      expect(next).toHaveBeenCalledWith(err);
     });
+
     it('returns profile without password', async () => {
       (userSvc.getUserProfileService as jest.Mock).mockResolvedValueOnce({
         success: true,
@@ -83,30 +112,42 @@ describe('controllers/user.controller', () => {
       });
       const req = createMockRequest({ user: { _id: 'u1' } });
       const res = createMockResponse();
-      await userController.getUserProfile(req, res);
+
+      await userController.getUserProfile(req, res, jest.fn());
+      await flushAsync();
+
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(getLastJsonBody(res).user.name).toBe('Budi');
+      expect(getLastJsonBody(res)).toMatchObject({ user: { name: 'Budi' } });
     });
   });
 
   describe('updateUser', () => {
-    it('responds 404 when not found', async () => {
-      (userSvc.updateUserService as jest.Mock).mockRejectedValueOnce({ status: 404, message: 'User not found' });
+    it('forwards 404 error to next when not found', async () => {
+      const err = { status: 404, message: 'User not found' };
+      (userSvc.updateUserService as jest.Mock).mockRejectedValueOnce(err);
       const req = createMockRequest({ user: { _id: 'u1' }, body: {} });
       const res = createMockResponse();
-      await userController.updateUser(req, res);
-      expect(res.status).toHaveBeenCalledWith(404);
+      const next = jest.fn();
+
+      await userController.updateUser(req, res, next);
+      await flushAsync();
+
+      expect(next).toHaveBeenCalledWith(err);
     });
-    it('responds 400 when no data provided', async () => {
-      (userSvc.updateUserService as jest.Mock).mockRejectedValueOnce({
-        status: 400,
-        message: 'No update data provided',
-      });
+
+    it('forwards 400 error to next when no data provided', async () => {
+      const err = { status: 400, message: 'No update data provided' };
+      (userSvc.updateUserService as jest.Mock).mockRejectedValueOnce(err);
       const req = createMockRequest({ user: { _id: 'u1' }, body: {} });
       const res = createMockResponse();
-      await userController.updateUser(req, res);
-      expect(res.status).toHaveBeenCalledWith(400);
+      const next = jest.fn();
+
+      await userController.updateUser(req, res, next);
+      await flushAsync();
+
+      expect(next).toHaveBeenCalledWith(err);
     });
+
     it('updates successfully', async () => {
       (userSvc.updateUserService as jest.Mock).mockResolvedValueOnce({
         success: true,
@@ -114,7 +155,10 @@ describe('controllers/user.controller', () => {
       });
       const req = createMockRequest({ user: { _id: 'u1' }, body: { name: 'Updated' } });
       const res = createMockResponse();
-      await userController.updateUser(req, res);
+
+      await userController.updateUser(req, res, jest.fn());
+      await flushAsync();
+
       expect(res.status).toHaveBeenCalledWith(200);
     });
   });
@@ -123,7 +167,10 @@ describe('controllers/user.controller', () => {
     it('logs out successfully', async () => {
       const req = createMockRequest();
       const res = createMockResponse();
-      await userController.logout(req, res);
+
+      await userController.logout(req, res, jest.fn());
+      await flushAsync();
+
       expect(userSvc.logoutService).toHaveBeenCalled();
       expect(res.status).toHaveBeenCalledWith(200);
     });

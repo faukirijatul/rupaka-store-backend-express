@@ -1,4 +1,5 @@
 import * as orderController from '../../src/controllers/order.controller.js';
+import { AppError } from '../../src/utils/app-error.js';
 import { createMockRequest, createMockResponse, getLastJsonBody } from '../helpers/mockExpress.js';
 
 jest.mock('../../src/services/order.services.js', () => ({
@@ -20,7 +21,7 @@ jest.mock('../../src/services/order.services.js', () => ({
     deliveryFee: 20000,
     totalAmount: 220000,
   }),
-  createCODOrder: jest.fn().mockImplementation(async (userId: string, body: any) => {
+  createCODOrder: jest.fn().mockImplementation(async (_userId: string, body: any) => {
     if (!body.products || body.products.length === 0) throw { status: 400, message: 'No products found' };
     if (!body.products.every((p: any) => Number.isInteger(p.quantity) && p.quantity >= 1))
       throw { status: 400, message: 'Each product quantity must be a positive integer' };
@@ -43,6 +44,8 @@ const USER_ID = '64b7f1a2c3d4e5f607182930';
 const PRODUCT_ID = '64b7f1a2c3d4e5f607182931';
 const ORDER_ID = '64b7f1a2c3d4e5f607182932';
 
+const flushAsync = () => new Promise((resolve) => setImmediate(resolve));
+
 const buildOrderBody = (overrides: Record<string, unknown> = {}) => ({
   products: [{ product: PRODUCT_ID, quantity: 2, size: 'M' }],
   amount: 200000,
@@ -59,27 +62,30 @@ beforeEach(() => {
 
 describe('controllers/order.controller', () => {
   describe('createOrder (COD)', () => {
-    it('responds 400 when the payment method is invalid', async () => {
+    it('forwards AppError 400 to next when the payment method is invalid', async () => {
       const req = createMockRequest({ user: { _id: USER_ID }, body: buildOrderBody({ paymentMethod: 'paypal' }) });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await orderController.createOrder(req, res, jest.fn());
+      await orderController.createOrder(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(getLastJsonBody(res)).toMatchObject({
-        success: false,
+      expect(next).toHaveBeenCalledWith(expect.any(AppError));
+      expect(next.mock.calls[0][0]).toMatchObject({
+        statusCode: 400,
         message: "Invalid paymentMethod. Use 'cod' or 'online'",
       });
     });
 
-    it('responds 400 when no products are sent', async () => {
+    it('forwards 400 error to next when no products are sent', async () => {
       const req = createMockRequest({ user: { _id: USER_ID }, body: buildOrderBody({ products: [] }) });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await orderController.createOrder(req, res, jest.fn());
+      await orderController.createOrder(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(getLastJsonBody(res)).toMatchObject({ message: 'No products found' });
+      expect(next).toHaveBeenCalledWith({ status: 400, message: 'No products found' });
     });
 
     it('decrements stock, clears the cart and creates the order', async () => {
@@ -87,6 +93,7 @@ describe('controllers/order.controller', () => {
       const res = createMockResponse();
 
       await orderController.createOrder(req, res, jest.fn());
+      await flushAsync();
 
       expect(res.status).toHaveBeenCalledWith(201);
       expect(getLastJsonBody(res)).toMatchObject({
@@ -96,30 +103,33 @@ describe('controllers/order.controller', () => {
       });
     });
 
-    it('responds 500 when the order fails', async () => {
-      (orderSvc.createCODOrder as jest.Mock).mockRejectedValueOnce(new Error('db down'));
+    it('forwards error to next when the order fails', async () => {
+      const err = new Error('db down');
+      (orderSvc.createCODOrder as jest.Mock).mockRejectedValueOnce(err);
 
       const req = createMockRequest({ user: { _id: USER_ID }, body: buildOrderBody() });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await orderController.createOrder(req, res, jest.fn());
+      await orderController.createOrder(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(500);
-      expect(getLastJsonBody(res)).toMatchObject({ success: false, message: 'Create Order Failed' });
+      expect(next).toHaveBeenCalledWith(err);
     });
 
-    it('responds 400 when a product quantity is not a positive integer', async () => {
+    it('forwards 400 error to next when a product quantity is not a positive integer', async () => {
       const req = createMockRequest({
         user: { _id: USER_ID },
         body: buildOrderBody({ products: [{ product: PRODUCT_ID, quantity: -1, size: 'M' }] }),
       });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await orderController.createOrder(req, res, jest.fn());
+      await orderController.createOrder(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(getLastJsonBody(res)).toMatchObject({
-        success: false,
+      expect(next).toHaveBeenCalledWith({
+        status: 400,
         message: 'Each product quantity must be a positive integer',
       });
     });
@@ -131,6 +141,7 @@ describe('controllers/order.controller', () => {
       const res = createMockResponse();
 
       await orderController.createOrder(req, res, jest.fn());
+      await flushAsync();
 
       expect(res.status).toHaveBeenCalledWith(200);
       expect(getLastJsonBody(res)).toEqual({
@@ -144,7 +155,7 @@ describe('controllers/order.controller', () => {
   describe('stripeVerify', () => {
     beforeEach(() => {
       (orderSvc.verifyStripePayment as jest.Mock).mockImplementation(
-        async (userId: string, orderId: string, sessionId: string) => {
+        async (_userId: string, orderId: string, sessionId: string) => {
           if (orderId === 'not-found') throw { status: 404, message: 'Order not found' };
           if (sessionId === 'unpaid') throw { status: 400, message: 'Payment not completed or failed' };
           return { _id: orderId, payment: true };
@@ -152,23 +163,26 @@ describe('controllers/order.controller', () => {
       );
     });
 
-    it('responds 404 when the order is missing', async () => {
+    it('forwards 404 error to next when the order is missing', async () => {
       const req = createMockRequest({ user: { _id: USER_ID }, body: { orderId: 'not-found', session_id: 'sess_1' } });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await orderController.stripeVerify(req, res, jest.fn());
+      await orderController.stripeVerify(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(404);
+      expect(next).toHaveBeenCalledWith({ status: 404, message: 'Order not found' });
     });
 
-    it('responds 400 when stripe reports an unpaid session', async () => {
+    it('forwards 400 error to next when stripe reports an unpaid session', async () => {
       const req = createMockRequest({ user: { _id: USER_ID }, body: { orderId: ORDER_ID, session_id: 'unpaid' } });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await orderController.stripeVerify(req, res, jest.fn());
+      await orderController.stripeVerify(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(getLastJsonBody(res)).toMatchObject({ message: 'Payment not completed or failed' });
+      expect(next).toHaveBeenCalledWith({ status: 400, message: 'Payment not completed or failed' });
     });
 
     it('marks the order as paid and clears the cart', async () => {
@@ -176,6 +190,7 @@ describe('controllers/order.controller', () => {
       const res = createMockResponse();
 
       await orderController.stripeVerify(req, res, jest.fn());
+      await flushAsync();
 
       expect(res.status).toHaveBeenCalledWith(200);
       expect(getLastJsonBody(res)).toMatchObject({ success: true, message: 'Payment Verified' });
@@ -195,6 +210,7 @@ describe('controllers/order.controller', () => {
       const res = createMockResponse();
 
       await orderController.getUserOrders(req, res, jest.fn());
+      await flushAsync();
 
       expect(getLastJsonBody(res)).toMatchObject({ success: true, orders: [] });
     });
@@ -204,6 +220,7 @@ describe('controllers/order.controller', () => {
       const res = createMockResponse();
 
       await orderController.getUserOrders(req, res, jest.fn());
+      await flushAsync();
 
       expect(getLastJsonBody(res)).toMatchObject({ success: true, count: 1, orders: [{ _id: ORDER_ID }] });
     });
@@ -211,7 +228,7 @@ describe('controllers/order.controller', () => {
 
   describe('getAllOrders', () => {
     beforeEach(() => {
-      (orderSvc.getAllOrdersService as jest.Mock).mockImplementation(async (_query: Record<string, unknown>) => ({
+      (orderSvc.getAllOrdersService as jest.Mock).mockImplementation(async () => ({
         success: true,
         total: 25,
         page: 2,
@@ -227,19 +244,22 @@ describe('controllers/order.controller', () => {
       const res = createMockResponse();
 
       await orderController.getAllOrders(req, res, jest.fn());
+      await flushAsync();
 
       expect(getLastJsonBody(res)).toMatchObject({ success: true, total: 25, page: 2, pages: 3, limit: 10, count: 1 });
     });
 
-    it('responds 500 when the query fails', async () => {
-      (orderSvc.getAllOrdersService as jest.Mock).mockRejectedValueOnce(new Error('boom'));
+    it('forwards error to next when the query fails', async () => {
+      const err = new Error('boom');
+      (orderSvc.getAllOrdersService as jest.Mock).mockRejectedValueOnce(err);
       const req = createMockRequest({ query: {} });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await orderController.getAllOrders(req, res, jest.fn());
+      await orderController.getAllOrders(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(500);
-      expect(getLastJsonBody(res)).toMatchObject({ message: 'Failed to retrieve orders' });
+      expect(next).toHaveBeenCalledWith(err);
     });
   });
 
@@ -254,28 +274,32 @@ describe('controllers/order.controller', () => {
       );
     });
 
-    it('responds 404 when the order does not exist', async () => {
+    it('forwards 404 error to next when the order does not exist', async () => {
       const req = createMockRequest({
         user: { _id: USER_ID, role: 'user' },
         params: { orderId: 'not-found' },
       });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await orderController.getOrderById(req, res, jest.fn());
+      await orderController.getOrderById(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(404);
+      expect(next).toHaveBeenCalledWith({ status: 404, message: 'Order not found' });
     });
 
-    it('responds 403 when a non-admin accesses another user order', async () => {
+    it('forwards 403 error to next when a non-admin accesses another user order', async () => {
       const req = createMockRequest({
         user: { _id: '64b7f1a2c3d4e5f607182999', role: 'user' },
         params: { orderId: ORDER_ID },
       });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await orderController.getOrderById(req, res, jest.fn());
+      await orderController.getOrderById(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(403);
+      expect(next).toHaveBeenCalledWith({ status: 403, message: 'Forbidden' });
     });
 
     it('returns the populated order for the owner', async () => {
@@ -286,6 +310,7 @@ describe('controllers/order.controller', () => {
       const res = createMockResponse();
 
       await orderController.getOrderById(req, res, jest.fn());
+      await flushAsync();
 
       expect(orderSvc.getOrderByIdService).toHaveBeenCalledWith(ORDER_ID, USER_ID, false);
       expect(getLastJsonBody(res)).toMatchObject({ success: true, order: { _id: ORDER_ID } });
@@ -299,6 +324,7 @@ describe('controllers/order.controller', () => {
       const res = createMockResponse();
 
       await orderController.getOrderById(req, res, jest.fn());
+      await flushAsync();
 
       expect(orderSvc.getOrderByIdService).toHaveBeenCalledWith(ORDER_ID, '64b7f1a2c3d4e5f607182999', true);
       expect(getLastJsonBody(res)).toMatchObject({ success: true, order: { _id: ORDER_ID } });
@@ -315,23 +341,28 @@ describe('controllers/order.controller', () => {
       });
     });
 
-    it('responds 400 for an unknown status', async () => {
+    it('forwards 400 error to next for an unknown status', async () => {
       const req = createMockRequest({ params: { orderId: ORDER_ID }, body: { status: 'Lost' } });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await orderController.updateOrderStatus(req, res, jest.fn());
+      await orderController.updateOrderStatus(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(getLastJsonBody(res)).toMatchObject({ message: expect.stringContaining('Status must be one of') });
+      expect(next).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 400, message: expect.stringContaining('Status must be one of') })
+      );
     });
 
-    it('responds 404 when the order does not exist', async () => {
+    it('forwards 404 error to next when the order does not exist', async () => {
       const req = createMockRequest({ params: { orderId: 'not-found' }, body: { status: 'Shipped' } });
       const res = createMockResponse();
+      const next = jest.fn();
 
-      await orderController.updateOrderStatus(req, res, jest.fn());
+      await orderController.updateOrderStatus(req, res, next);
+      await flushAsync();
 
-      expect(res.status).toHaveBeenCalledWith(404);
+      expect(next).toHaveBeenCalledWith({ status: 404, message: 'Order not found' });
     });
 
     it('updates the status and returns the new order', async () => {
@@ -339,6 +370,7 @@ describe('controllers/order.controller', () => {
       const res = createMockResponse();
 
       await orderController.updateOrderStatus(req, res, jest.fn());
+      await flushAsync();
 
       expect(orderSvc.updateOrderStatusService).toHaveBeenCalledWith(ORDER_ID, 'Shipped');
       expect(res.status).toHaveBeenCalledWith(200);
