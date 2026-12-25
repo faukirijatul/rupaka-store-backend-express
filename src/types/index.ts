@@ -28,6 +28,7 @@ export interface IProduct {
   name: string;
   description: string;
   price: number;
+  weight?: number;
   image: IProductImage[];
   category: string;
   subCategory: string;
@@ -71,6 +72,35 @@ export interface IOrderProduct {
   size: string;
 }
 
+export interface IOrderShipping {
+  originId: string;
+  destinationId: string;
+  destinationLabel?: string;
+  courier: string;
+  service: string;
+  description?: string;
+  etd?: string;
+  weight: number;
+  cost: number;
+  trackingNumber?: string;
+}
+
+export interface ShippingSelectionInput {
+  destinationId: string;
+  destinationLabel?: string;
+  courier: string;
+  service: string;
+}
+
+export interface IOrderMidtrans {
+  orderCode: string;
+  snapToken?: string;
+  redirectUrl?: string;
+  transactionId?: string;
+  transactionStatus?: string;
+  paymentType?: string;
+}
+
 export interface IOrder {
   user: Types.ObjectId;
   products: IOrderProduct[];
@@ -79,6 +109,8 @@ export interface IOrder {
   totalAmount: number;
   status: OrderStatus;
   deliveryData: IDeliveryData;
+  shipping?: IOrderShipping;
+  midtrans?: IOrderMidtrans;
   paymentMethod: PaymentMethod;
   payment: boolean;
   createdAt: Date;
@@ -92,7 +124,7 @@ export interface OrderItemInput {
   size: string;
 }
 
-/** Body accepted by the COD / Stripe order creation endpoints. */
+/** Body accepted by the COD / online order creation endpoints. */
 export interface CreateOrderBody {
   paymentMethod: PaymentMethod;
   products: OrderItemInput[];
@@ -100,9 +132,5 @@ export interface CreateOrderBody {
   deliveryFee: number;
   totalAmount: number;
   deliveryData: IDeliveryData;
-}
-
-export interface VerifyStripeBody {
-  orderId: string;
-  session_id: string;
+  shipping?: ShippingSelectionInput;
 }

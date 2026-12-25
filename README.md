@@ -1,8 +1,9 @@
 # Rupaka API — Express · TypeScript · MongoDB
 
 REST API for **Rupaka**, a full-stack clothing e-commerce application. The service owns
-authentication, catalog management, shopping cart persistence, checkout (Cash on Delivery and
-Stripe Checkout), order lifecycle management, and Cloudinary-backed product image storage.
+authentication, catalog management, shopping cart persistence, RajaOngkir V2 shipping & tracking,
+checkout (Cash on Delivery and Midtrans Snap redirect), order lifecycle management, and
+Cloudinary-backed product image storage.
 
 |                   |                                       |
 | ----------------- | ------------------------------------- |
@@ -54,8 +55,10 @@ Related: [Frontend repository](https://github.com/faukirijatul/ecommerce-fronten
   page/limit pagination.
 - **Shopping cart** — single-item add, bulk add (used to merge a guest's local cart after login),
   quantity updates, item removal, and "cart not found" tolerant reads.
-- **Checkout** — Cash on Delivery and Stripe Checkout flows that validate stock before accepting
-  an order, decrement inventory for COD, clear the cart, and record delivery data.
+- **Shipping & tracking** — RajaOngkir V2 destination search, domestic shipping rate calculation
+  with in-memory TTL caching, server-side weight/cost validation, and waybill tracking.
+- **Checkout** — Cash on Delivery and Midtrans Snap redirect flows that validate stock and shipping
+  before accepting an order, handle SHA-512 verified webhooks, clear the cart, and record delivery data.
 - **Order management** — customer order history, admin-wide order listing with filters and
   pagination, single-order lookup, and status transitions across a fixed status set.
 - **Operational concerns** — CORS allow-list driven by environment configuration, request logging
@@ -83,7 +86,6 @@ Related: [Frontend repository](https://github.com/faukirijatul/ecommerce-fronten
 | `dotenv`        | ^16.4.7      | Environment variable loading                             |
 | `multer`        | ^1.4.5-lts.2 | In-memory multipart uploads (images only, 5 MB cap)      |
 | `cloudinary`    | ^2.6.0       | Image hosting, transformation and deletion               |
-| `stripe`        | ^18.0.0      | Checkout session creation and payment verification       |
 | `validator`     | ^13.15.0     | Email and password length validation                     |
 | `zod`           | ^4.6.7       | Request schema validation via `validate` middleware      |
 | `express-rate-limit` | ^8.7.6  | `authLimiter` (5/min auth) and `apiWriteLimiter` (30/min writes) |
@@ -290,7 +292,12 @@ pnpm start         # node dist/index.js
 | `CLOUDINARY_API_SECRET`    | yes                     | `••••••`                           | Cloudinary API secret.                                                                   |
 | `JWT_SECRET`               | yes                     | `long-random-string`               | Signing key for the 5-minute access token.                                               |
 | `JWT_REFRESH_TOKEN_SECRET` | yes                     | `another-random-string`            | Signing key for the 30-day refresh token.                                                |
-| `STRIPE_SECRET_KEY`        | yes for online payments | `sk_test_...`                      | Used to create and retrieve Stripe Checkout sessions.                                    |
+| `RAJAONGKIR_API_KEY`       | yes for shipping        | `your-api-key`                     | RajaOngkir V2 (Komerce) API key.                                                         |
+| `RAJAONGKIR_BASE_URL`      | no                      | `https://rajaongkir.komerce.id/api/v1` | RajaOngkir V2 base URL.                                                              |
+| `RAJAONGKIR_ORIGIN_ID`     | yes for shipping        | `8509`                             | Origin subdistrict ID (Klapanunggal, Bogor, Jawa Barat).                                 |
+| `RAJAONGKIR_COURIERS`      | no                      | `jne:jnt:sicepat`                  | Colon-separated courier list for rate calculations.                                      |
+| `MIDTRANS_SERVER_KEY`      | yes for online payments | `SB-Mid-server-...`                | Midtrans Server Key for Snap redirect, status checks, and webhook SHA-512 verification. |
+| `MIDTRANS_IS_PRODUCTION`   | no                      | `false`                            | Set `true` for Midtrans production endpoints, `false` for sandbox.                       |
 | `RESEND_API_KEY`           | optional (emails)       | `re_...`                           | Resend API key for transactional email (password reset). Missing key logs and skips.     |
 | `EMAIL_FROM`               | optional (emails)       | `Rupaka <no-reply@mail.fauki.com>` | From address for transactional email.                                                   |
 
@@ -334,8 +341,9 @@ the service and its route groups.
 | Users    | `/api/v1/users`    | Required | `GET /me`, `PUT /profile`                                                                                          |
 | Products | `/api/v1/products` | Mixed    | `POST /`, `GET /`, `GET /:id`, `PUT /:id`, `DELETE /:id`                                                          |
 | Cart     | `/api/v1/cart`     | Required | `POST /` (single or bulk body), `GET /`, `PUT /`, `DELETE /products/:productId/:size`                               |
-| Orders   | `/api/v1/orders`   | Required | `POST /`, `GET /`, `GET /all`, `POST /verify-stripe`, `GET /:orderId`, `PUT /:orderId`                              |
-| Webhook  | `/api/v1/webhook`  | Stripe signature | `POST /` — Stripe Checkout completion webhook (raw body)                                                  |
+| Shipping | `/api/v1/shipping` | Public   | `GET /destinations?search=...`, `POST /rates`                                                                      |
+| Orders   | `/api/v1/orders`   | Required | `POST /`, `GET /`, `GET /all`, `GET /:orderId`, `GET /:orderId/payment-status`, `GET /:orderId/tracking`, `PUT /:orderId` |
+| Webhook  | `/api/v1/webhooks/midtrans` | SHA-512 signature | `POST /` — Midtrans payment notification webhook (JSON body)                                     |
 | Health   | `/api/v1/health`   | Public   | `GET /` — database connection state + uptime                                                                       |
 
 Roles:
@@ -487,7 +495,9 @@ Test suites:
 | `tests/controllers/product.controller.test.ts` | CRUD, search/filter/sort/pagination, Cloudinary rollback                               |
 | `tests/controllers/cart.controller.test.ts`    | Add/bulk add/update/remove, stock validation, cart creation                            |
 | `tests/controllers/order.controller.test.ts`   | Order creation, stock validation, verification, admin listing, status updates          |
-| `tests/controllers/webhook.test.ts`            | Stripe webhook signature handling and payment status update                            |
+| `tests/controllers/webhook.test.ts`            | Midtrans webhook handler and signature error forwarding                                |
+| `tests/services/midtrans.service.test.ts`      | Snap redirect creation, SHA-512 signature check, status mapping                        |
+| `tests/services/shipping.service.test.ts`      | RajaOngkir V2 destination search, rate calculation, caching, validation                |
 | `tests/services/user.service.forgot.test.ts`  | Forgot-password token issuance and email dispatch                                      |
 | `tests/services/user.service.reset.test.ts`   | Reset-password token verification and password update                                  |
 | `tests/middleware/check-auth.test.ts`          | Missing cookies, valid access token, refresh flow, invalid token                       |

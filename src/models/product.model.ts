@@ -23,6 +23,7 @@ const productSchema = new Schema<IProduct>(
     name: { type: String, required: true },
     description: { type: String, required: true },
     price: { type: Number, required: true },
+    weight: { type: Number, default: 250, min: 1 },
     image: { type: [imageSchema], required: true },
     category: { type: String, required: true },
     subCategory: { type: String, required: true },

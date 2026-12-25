@@ -39,6 +39,34 @@ const deliveryDataSchema = new Schema<IDeliveryData>(
   { _id: false }
 );
 
+const shippingSchema = new Schema(
+  {
+    originId: { type: String, required: true },
+    destinationId: { type: String, required: true },
+    destinationLabel: { type: String },
+    courier: { type: String, required: true },
+    service: { type: String, required: true },
+    description: { type: String },
+    etd: { type: String },
+    weight: { type: Number, required: true },
+    cost: { type: Number, required: true },
+    trackingNumber: { type: String },
+  },
+  { _id: false }
+);
+
+const midtransSchema = new Schema(
+  {
+    orderCode: { type: String, required: true },
+    snapToken: { type: String },
+    redirectUrl: { type: String },
+    transactionId: { type: String },
+    transactionStatus: { type: String },
+    paymentType: { type: String },
+  },
+  { _id: false }
+);
+
 const orderSchema = new Schema<IOrder>(
   {
     user: {
@@ -57,6 +85,8 @@ const orderSchema = new Schema<IOrder>(
       default: 'Placed',
     },
     deliveryData: { type: deliveryDataSchema, required: true },
+    shipping: { type: shippingSchema },
+    midtrans: { type: midtransSchema },
     paymentMethod: {
       type: String,
       enum: ['cod', 'online'],

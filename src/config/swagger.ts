@@ -26,7 +26,7 @@ export const swaggerSpec = {
       'REST API for the Rupaka e-commerce store. Authentication uses the `token` and `refreshToken` cookies set on login.',
   },
   servers: [{ url: '/api/v1', description: 'Current server' }],
-  tags: [{ name: 'Users' }, { name: 'Products' }, { name: 'Cart' }, { name: 'Orders' }],
+  tags: [{ name: 'Users' }, { name: 'Products' }, { name: 'Cart' }, { name: 'Orders' }, { name: 'Shipping' }],
   components: {
     securitySchemes: {
       cookieAuth: {
@@ -842,7 +842,7 @@ export const swaggerSpec = {
         tags: ['Orders'],
         summary: 'Create an order',
         description:
-          'Place a new order. Use `paymentMethod: "cod"` for COD or `paymentMethod: "online"` for Stripe checkout.',
+          'Place a new order. Use `paymentMethod: "cod"` for COD or `paymentMethod: "online"` for Midtrans Snap redirect checkout.',
         security: authRefs,
         requestBody: {
           required: true,
@@ -953,42 +953,64 @@ export const swaggerSpec = {
         },
       },
     },
-    '/orders/verify-stripe': {
-      post: {
-        tags: ['Orders'],
-        summary: 'Confirm a Stripe payment',
-        description:
-          'Called by the frontend success page. Only the order owner may verify it. Idempotent: if already `Placed` with `payment: true`, returns the order without decrementing stock again.',
-        security: authRefs,
-        requestBody: {
+    '/orders/{orderId}/payment-status': {
+      parameters: [
+        {
+          name: 'orderId',
+          in: 'path',
           required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                required: ['orderId', 'session_id'],
-                properties: {
-                  orderId: { type: 'string' },
-                  session_id: { type: 'string', example: 'cs_test_a1...' },
-                },
-              },
-            },
-          },
+          schema: { type: 'string' },
         },
+      ],
+      get: {
+        tags: ['Orders'],
+        summary: 'Check and sync Midtrans payment status (owner or admin)',
+        description:
+          'Called by the frontend success page. If the order is still unpaid, queries Midtrans Status API and atomically updates payment status, cart, and stock when paid.',
+        security: authRefs,
         responses: {
-          '200': jsonResponse('Payment verified', {
+          '200': jsonResponse('Payment status', {
             type: 'object',
             properties: {
-              success: { type: 'boolean' },
-              message: { type: 'string', example: 'Payment Verified' },
+              success: { type: 'boolean', example: true },
+              paymentState: { type: 'string', enum: ['paid', 'pending', 'failed'] },
               order: { $ref: '#/components/schemas/Order' },
             },
           }),
-          '400': errorResponse('Invalid order ID, payment not completed, or session does not match order'),
+          '400': errorResponse('Invalid order ID'),
           '401': errorResponse('Unauthorized'),
-          '403': errorResponse('Forbidden (not the order owner)'),
+          '403': errorResponse('Forbidden (not the order owner or admin)'),
           '404': errorResponse('Order not found'),
-          '500': errorResponse('Stripe verify failed'),
+        },
+      },
+    },
+    '/orders/{orderId}/tracking': {
+      parameters: [
+        {
+          name: 'orderId',
+          in: 'path',
+          required: true,
+          schema: { type: 'string' },
+        },
+      ],
+      get: {
+        tags: ['Shipping'],
+        summary: 'Track order shipment via RajaOngkir V2 (owner or admin)',
+        security: authRefs,
+        responses: {
+          '200': jsonResponse('Shipment tracking details', {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean', example: true },
+              courier: { type: 'string' },
+              trackingNumber: { type: 'string' },
+              tracking: { type: 'object' },
+            },
+          }),
+          '400': errorResponse('Invalid order ID or tracking number not set yet'),
+          '401': errorResponse('Unauthorized'),
+          '403': errorResponse('Forbidden (not the order owner or admin)'),
+          '404': errorResponse('Order not found'),
         },
       },
     },
@@ -1059,6 +1081,118 @@ export const swaggerSpec = {
         },
       },
     },
+    '/shipping/destinations': {
+      get: {
+        tags: ['Shipping'],
+        summary: 'Search domestic shipping destinations (RajaOngkir V2)',
+        security: noAuth,
+        parameters: [
+          {
+            name: 'search',
+            in: 'query',
+            required: true,
+            schema: { type: 'string', minLength: 2 },
+            description: 'City, district, or subdistrict keyword',
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            schema: { type: 'integer', minimum: 1, maximum: 20, default: 10 },
+          },
+          {
+            name: 'offset',
+            in: 'query',
+            schema: { type: 'integer', minimum: 0, default: 0 },
+          },
+        ],
+        responses: {
+          '200': jsonResponse('Matching destinations', {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean', example: true },
+              destinations: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'integer' },
+                    label: { type: 'string' },
+                    province_name: { type: 'string' },
+                    city_name: { type: 'string' },
+                    district_name: { type: 'string' },
+                    subdistrict_name: { type: 'string' },
+                    zip_code: { type: 'string' },
+                  },
+                },
+              },
+            },
+          }),
+          '400': errorResponse('Search query too short'),
+          '502': errorResponse('Failed to fetch destinations from RajaOngkir'),
+        },
+      },
+    },
+    '/shipping/rates': {
+      post: {
+        tags: ['Shipping'],
+        summary: 'Calculate domestic shipping rates (RajaOngkir V2)',
+        security: noAuth,
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['destinationId'],
+                properties: {
+                  destinationId: { type: 'string', example: '17500' },
+                  weight: { type: 'integer', example: 500 },
+                  products: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      required: ['product', 'quantity'],
+                      properties: {
+                        product: { type: 'string' },
+                        quantity: { type: 'integer' },
+                      },
+                    },
+                  },
+                  courier: { type: 'string', example: 'jne:jnt:sicepat' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': jsonResponse('Available shipping rates', {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean', example: true },
+              originId: { type: 'string' },
+              destinationId: { type: 'string' },
+              weight: { type: 'integer' },
+              rates: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    name: { type: 'string' },
+                    code: { type: 'string' },
+                    service: { type: 'string' },
+                    description: { type: 'string' },
+                    cost: { type: 'number' },
+                    etd: { type: 'string' },
+                  },
+                },
+              },
+            },
+          }),
+          '400': errorResponse('Invalid request payload'),
+          '502': errorResponse('Failed to calculate shipping rates from RajaOngkir'),
+        },
+      },
+    },
     '/health': {
       get: {
         tags: ['System'],
@@ -1087,22 +1221,13 @@ export const swaggerSpec = {
         },
       },
     },
-    '/webhook': {
+    '/webhooks/midtrans': {
       post: {
         tags: ['Orders'],
-        summary: 'Stripe webhook endpoint',
+        summary: 'Midtrans payment notification webhook',
         description:
-          'Receives Stripe webhook events (raw body, signed via Stripe-Signature header). Handles `checkout.session.completed` by marking the order as Placed with payment: true.',
+          'Receives JSON notifications from Midtrans. Verifies SHA-512 `signature_key` and idempotently updates order status, clears cart, and decrements stock on settlement/capture.',
         security: noAuth,
-        parameters: [
-          {
-            name: 'stripe-signature',
-            in: 'header',
-            required: true,
-            schema: { type: 'string' },
-            description: 'Stripe-Signature header sent by Stripe',
-          },
-        ],
         requestBody: {
           required: true,
           content: {
@@ -1117,7 +1242,8 @@ export const swaggerSpec = {
               message: { type: 'string' },
             },
           }),
-          '400': errorResponse('Invalid signature or malformed event'),
+          '400': errorResponse('Invalid order_id or amount mismatch'),
+          '403': errorResponse('Invalid Midtrans signature'),
           '404': errorResponse('Order not found'),
         },
       },

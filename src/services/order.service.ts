@@ -1,13 +1,19 @@
-import Stripe from 'stripe';
 import mongoose, { type FilterQuery } from 'mongoose';
 import 'dotenv/config';
 
 import Order from '../models/order.model.js';
 import Cart from '../models/cart.model.js';
 import Product from '../models/product.model.js';
-import type { CreateOrderBody, IOrder, OrderStatus, PaymentMethod } from '../types/index.js';
+import { calculateProductsWeight, resolveSelectedShippingRate, trackWaybill } from './shipping.service.js';
+import {
+  createSnapTransaction,
+  getMidtransTransactionStatus,
+  mapMidtransStatus,
+  verifyMidtransSignature,
+  type MidtransStatusResponse,
+} from './midtrans.service.js';
+import type { CreateOrderBody, IOrder, IOrderShipping, OrderStatus, PaymentMethod } from '../types/index.js';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string);
 const SERVER_DELIVERY_FEE = Number(process.env.DELIVERY_FEE) || 10000;
 const VALID_ORDER_SORT_FIELDS = ['createdAt', 'totalAmount', 'status'];
 
@@ -23,10 +29,11 @@ interface AvailabilityResult {
 
 export const validateOrderAmounts = (
   availability: AvailabilityResult[],
-  body: CreateOrderBody
+  body: CreateOrderBody,
+  resolvedDeliveryFee?: number
 ): { valid: boolean; calculatedSubtotal: number; calculatedTotal: number; deliveryFee: number } => {
   const calculatedSubtotal = availability.reduce((acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0), 0);
-  const deliveryFee = SERVER_DELIVERY_FEE;
+  const deliveryFee = resolvedDeliveryFee ?? SERVER_DELIVERY_FEE;
   const calculatedTotal = calculatedSubtotal + deliveryFee;
 
   if (Math.abs(calculatedSubtotal - (body.amount ?? 0)) > 1) {
@@ -144,7 +151,19 @@ export const createCODOrder = async (userId: string, body: CreateOrderBody) => {
       unavailableProducts: unavailable,
     };
 
-  const validated = validateOrderAmounts(availability, body);
+  let resolvedShipping: IOrderShipping | undefined;
+  if (body.shipping) {
+    const totalWeight = await calculateProductsWeight(body.products);
+    resolvedShipping = await resolveSelectedShippingRate({
+      destinationId: body.shipping.destinationId,
+      destinationLabel: body.shipping.destinationLabel,
+      courier: body.shipping.courier,
+      service: body.shipping.service,
+      weight: totalWeight,
+    });
+  }
+
+  const validated = validateOrderAmounts(availability, body, resolvedShipping?.cost);
   if (!validated.valid) throw { status: 400, message: 'Amount validation failed', ...validated };
 
   const payload = buildOrderPayload(body, availability);
@@ -156,6 +175,7 @@ export const createCODOrder = async (userId: string, body: CreateOrderBody) => {
     deliveryFee: validated.deliveryFee,
     totalAmount: validated.calculatedTotal,
     deliveryData: body.deliveryData,
+    ...(resolvedShipping ? { shipping: resolvedShipping } : {}),
     paymentMethod: body.paymentMethod,
     payment: false,
     status: 'Placed',
@@ -220,7 +240,19 @@ export const createOnlineOrder = async (userId: string, body: CreateOrderBody) =
       unavailableProducts: unavailable,
     };
 
-  const validated = validateOrderAmounts(availability, body);
+  let resolvedShipping: IOrderShipping | undefined;
+  if (body.shipping) {
+    const totalWeight = await calculateProductsWeight(body.products);
+    resolvedShipping = await resolveSelectedShippingRate({
+      destinationId: body.shipping.destinationId,
+      destinationLabel: body.shipping.destinationLabel,
+      courier: body.shipping.courier,
+      service: body.shipping.service,
+      weight: totalWeight,
+    });
+  }
+
+  const validated = validateOrderAmounts(availability, body, resolvedShipping?.cost);
   if (!validated.valid) throw { status: 400, message: 'Amount validation failed', ...validated };
 
   const payload = buildOrderPayload(body, availability);
@@ -232,49 +264,60 @@ export const createOnlineOrder = async (userId: string, body: CreateOrderBody) =
     deliveryFee: validated.deliveryFee,
     totalAmount: validated.calculatedTotal,
     deliveryData: body.deliveryData,
+    ...(resolvedShipping ? { shipping: resolvedShipping } : {}),
     paymentMethod: body.paymentMethod,
     payment: false,
     status: 'Unpaid',
   });
 
   const savedOrder = await order.save();
+  const orderCode = savedOrder._id.toString();
 
-  const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = availability.map((item) => ({
-    price_data: {
-      currency: 'idr',
-      product_data: { name: item.name ?? 'Product' },
-      unit_amount: (item.price ?? 0) * 100,
-    },
+  const items = availability.map((item) => ({
+    id: item.productId,
+    price: item.price ?? 0,
     quantity: item.quantity ?? 1,
+    name: item.name ?? 'Product',
   }));
   if (validated.deliveryFee > 0) {
-    lineItems.push({
-      price_data: {
-        currency: 'idr',
-        product_data: { name: 'Delivery Fee' },
-        unit_amount: validated.deliveryFee * 100,
-      },
+    items.push({
+      id: 'SHIPPING',
+      price: validated.deliveryFee,
       quantity: 1,
+      name: resolvedShipping
+        ? `Shipping (${resolvedShipping.courier.toUpperCase()} ${resolvedShipping.service})`
+        : 'Delivery Fee',
     });
   }
 
-  const session = await stripe.checkout.sessions.create({
-    payment_method_types: ['card'],
-    line_items: lineItems,
-    mode: 'payment',
-    success_url: `${process.env.ORIGIN}/success?orderId=${savedOrder._id}&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${process.env.ORIGIN}/cart`,
-    metadata: {
-      userId: userId.toString(),
-      totalAmount: String(validated.calculatedTotal),
-      orderId: savedOrder._id.toString(),
+  const clientUrl = (process.env.CLIENT_URL?.split(',')[0] || process.env.ORIGIN || 'http://localhost:5173')
+    .trim()
+    .replace(/\/$/, '');
+
+  const snap = await createSnapTransaction({
+    orderId: orderCode,
+    grossAmount: validated.calculatedTotal,
+    items,
+    customer: {
+      firstName: body.deliveryData.fullName,
+      email: body.deliveryData.email,
+      phone: body.deliveryData.phone,
     },
+    finishUrl: `${clientUrl}/success?orderId=${orderCode}`,
   });
 
-  return { order: savedOrder, session };
+  savedOrder.midtrans = {
+    orderCode,
+    snapToken: snap.token,
+    redirectUrl: snap.redirect_url,
+    transactionStatus: 'pending',
+  };
+  await savedOrder.save();
+
+  return { order: savedOrder, url: snap.redirect_url, token: snap.token };
 };
 
-export const verifyStripePayment = async (userId: string, orderId: string, session_id: string) => {
+export const checkOrderPaymentStatusService = async (userId: string, orderId: string, isAdmin: boolean) => {
   if (!mongoose.Types.ObjectId.isValid(orderId)) {
     throw { status: 400, message: 'Invalid order ID' };
   }
@@ -282,84 +325,131 @@ export const verifyStripePayment = async (userId: string, orderId: string, sessi
   const order = await Order.findById(orderId);
   if (!order) throw { status: 404, message: 'Order not found' };
 
-  if (order.user.toString() !== userId) {
+  if (!isAdmin && order.user.toString() !== userId) {
     throw { status: 403, message: 'Forbidden' };
   }
 
-  if (order.payment === true || order.status === 'Placed') {
-    return order;
+  if (order.payment === true || ['Placed', 'Processing', 'Shipped', 'Delivered'].includes(order.status)) {
+    return { order, paymentState: 'paid' as const };
   }
 
-  const session = await stripe.checkout.sessions.retrieve(session_id);
-  if (session.payment_status !== 'paid') throw { status: 400, message: 'Payment not completed or failed' };
+  const statusPayload = await getMidtransTransactionStatus(order.midtrans?.orderCode || orderId);
+  const paymentState = mapMidtransStatus(statusPayload.transaction_status, statusPayload.fraud_status);
 
-  if (session.metadata?.orderId !== orderId) {
-    throw { status: 400, message: 'Payment session does not match order' };
+  if (paymentState === 'paid') {
+    const updatedOrder = await Order.findOneAndUpdate(
+      { _id: orderId, payment: false },
+      {
+        status: 'Placed',
+        payment: true,
+        'midtrans.transactionId': statusPayload.transaction_id,
+        'midtrans.transactionStatus': statusPayload.transaction_status,
+        'midtrans.paymentType': statusPayload.payment_type,
+      },
+      { new: true }
+    );
+    if (updatedOrder) {
+      await clearUserCart(order.user.toString());
+      await decrementProductStock(order.products);
+      return { order: updatedOrder, paymentState };
+    }
+    return { order, paymentState };
   }
 
-  const stripeAmountTotal = (session.amount_total ?? 0) / 100;
-  if (Math.abs(stripeAmountTotal - order.totalAmount) > 1)
-    throw {
-      status: 400,
-      message: 'Payment amount does not match order total',
-      stripeAmount: stripeAmountTotal,
-      orderAmount: order.totalAmount,
-    };
+  if (paymentState === 'failed' && order.status === 'Unpaid') {
+    const updatedOrder = await Order.findOneAndUpdate(
+      { _id: orderId, payment: false },
+      {
+        status: 'Cancelled',
+        'midtrans.transactionId': statusPayload.transaction_id,
+        'midtrans.transactionStatus': statusPayload.transaction_status,
+        'midtrans.paymentType': statusPayload.payment_type,
+      },
+      { new: true }
+    );
+    return { order: updatedOrder ?? order, paymentState };
+  }
 
-  const updatedOrder = await Order.findOneAndUpdate(
-    { _id: orderId, payment: false },
-    { status: 'Placed', payment: true },
+  const updatedOrder = await Order.findByIdAndUpdate(
+    orderId,
+    {
+      'midtrans.transactionId': statusPayload.transaction_id,
+      'midtrans.transactionStatus': statusPayload.transaction_status,
+      'midtrans.paymentType': statusPayload.payment_type,
+    },
     { new: true }
   );
-  if (!updatedOrder) {
-    return order;
+  return { order: updatedOrder ?? order, paymentState };
+};
+
+export const handleMidtransWebhookService = async (payload: MidtransStatusResponse) => {
+  if (!verifyMidtransSignature(payload)) {
+    throw { status: 403, message: 'Invalid Midtrans signature' };
   }
 
-  await clearUserCart(userId);
-  await decrementProductStock(order.products);
-  return updatedOrder;
-};
-
-export const constructWebhookEvent = (rawBody: string | Buffer, sigHeader: string) => {
-  return stripe.webhooks.constructEvent(rawBody, sigHeader, process.env.STRIPE_WEBHOOK_SECRET!);
-};
-
-export const handleStripeWebhookEvent = async (event: Stripe.Event) => {
-  if (event.type !== 'checkout.session.completed') return { received: true };
-
-  const session = event.data.object;
-  const orderId = session.metadata?.orderId;
-  if (!orderId) throw { status: 400, message: 'Order ID not found in session metadata' };
+  const orderId = payload.order_id;
+  if (!orderId || !mongoose.Types.ObjectId.isValid(orderId)) {
+    throw { status: 400, message: 'Invalid order_id in Midtrans webhook' };
+  }
 
   const order = await Order.findById(orderId);
   if (!order) throw { status: 404, message: 'Order not found' };
-  if (order.payment === true || order.status === 'Placed')
-    return {
-      success: true,
-      message: 'Payment already verified via webhook',
-      order,
-    };
 
-  const updatedOrder = await Order.findOneAndUpdate(
-    { _id: orderId, payment: false },
-    { status: 'Placed', payment: true },
-    { new: true }
-  );
-  if (!updatedOrder) {
-    return {
-      success: true,
-      message: 'Payment already verified via webhook',
-      order,
-    };
+  const grossAmount = Number(payload.gross_amount);
+  if (Number.isFinite(grossAmount) && Math.abs(grossAmount - order.totalAmount) > 1) {
+    throw { status: 400, message: 'Payment amount does not match order total' };
   }
 
-  await clearUserCart(order.user.toString());
-  await decrementProductStock(order.products);
-  return {
-    success: true,
-    message: 'Payment verified via webhook',
-    order: updatedOrder,
-  };
+  const paymentState = mapMidtransStatus(payload.transaction_status, payload.fraud_status);
+
+  if (order.payment === true) {
+    return { success: true, message: 'Payment already verified', order };
+  }
+
+  if (paymentState === 'paid') {
+    const updatedOrder = await Order.findOneAndUpdate(
+      { _id: orderId, payment: false },
+      {
+        status: 'Placed',
+        payment: true,
+        'midtrans.transactionId': payload.transaction_id,
+        'midtrans.transactionStatus': payload.transaction_status,
+        'midtrans.paymentType': payload.payment_type,
+      },
+      { new: true }
+    );
+    if (!updatedOrder) {
+      return { success: true, message: 'Payment already verified', order };
+    }
+    await clearUserCart(order.user.toString());
+    await decrementProductStock(order.products);
+    return { success: true, message: 'Payment verified via Midtrans webhook', order: updatedOrder };
+  }
+
+  if (paymentState === 'failed' && order.status === 'Unpaid') {
+    const updatedOrder = await Order.findOneAndUpdate(
+      { _id: orderId, payment: false },
+      {
+        status: 'Cancelled',
+        'midtrans.transactionId': payload.transaction_id,
+        'midtrans.transactionStatus': payload.transaction_status,
+        'midtrans.paymentType': payload.payment_type,
+      },
+      { new: true }
+    );
+    return { success: true, message: 'Order marked as cancelled', order: updatedOrder ?? order };
+  }
+
+  const updatedOrder = await Order.findByIdAndUpdate(
+    orderId,
+    {
+      'midtrans.transactionId': payload.transaction_id,
+      'midtrans.transactionStatus': payload.transaction_status,
+      'midtrans.paymentType': payload.payment_type,
+    },
+    { new: true }
+  );
+  return { success: true, message: 'Order payment status updated', order: updatedOrder ?? order };
 };
 
 export const getUserOrdersService = async (userId: string) => {
@@ -440,7 +530,7 @@ export const getOrderByIdService = async (orderId: string, userId: string, isAdm
   return order;
 };
 
-export const updateOrderStatusService = async (orderId: string, status: OrderStatus) => {
+export const updateOrderStatusService = async (orderId: string, status: OrderStatus, trackingNumber?: string) => {
   const validStatuses: OrderStatus[] = [
     'Unpaid',
     'Placed',
@@ -459,9 +549,41 @@ export const updateOrderStatusService = async (orderId: string, status: OrderSta
   const order = await Order.findById(orderId);
   if (!order) throw { status: 404, message: 'Order not found' };
 
-  const updatedOrder = await Order.findByIdAndUpdate(orderId, { status }, { new: true }).populate({
+  const updateData: Record<string, unknown> = { status };
+  if (trackingNumber !== undefined) {
+    updateData['shipping.trackingNumber'] = trackingNumber.trim();
+  }
+
+  const updatedOrder = await Order.findByIdAndUpdate(orderId, updateData, { new: true }).populate({
     path: 'products.product',
     select: { name: 1, price: 1, image: { $slice: 1 } },
   });
   return updatedOrder;
+};
+
+export const getOrderTrackingService = async (orderId: string, userId: string, isAdmin: boolean) => {
+  if (!mongoose.Types.ObjectId.isValid(orderId)) {
+    throw { status: 400, message: 'Invalid order ID' };
+  }
+
+  const order = await Order.findById(orderId);
+  if (!order) throw { status: 404, message: 'Order not found' };
+
+  if (!isAdmin && order.user.toString() !== userId) {
+    throw { status: 403, message: 'Forbidden' };
+  }
+
+  const courier = order.shipping?.courier;
+  const trackingNumber = order.shipping?.trackingNumber;
+
+  if (!courier || !trackingNumber) {
+    throw { status: 400, message: 'Tracking number is not available for this order yet' };
+  }
+
+  const tracking = await trackWaybill(courier, trackingNumber);
+  return {
+    courier,
+    trackingNumber,
+    tracking,
+  };
 };

@@ -29,9 +29,9 @@ jest.mock('../../src/services/order.service.js', () => ({
   }),
   createOnlineOrder: jest
     .fn()
-    .mockResolvedValue({ order: { _id: 'order-1' }, session: { url: 'https://checkout.stripe.com/session/1' } }),
-  verifyStripePayment: jest.fn(),
-  handleStripeWebhookEvent: jest.fn(),
+    .mockResolvedValue({ order: { _id: 'order-1' }, url: 'snap-redirect-url', token: 'snap-token-1' }),
+  checkOrderPaymentStatusService: jest.fn(),
+  handleMidtransWebhookService: jest.fn(),
   getUserOrdersService: jest.fn(),
   getAllOrdersService: jest.fn(),
   getOrderByIdService: jest.fn(),
@@ -135,7 +135,7 @@ describe('controllers/order.controller', () => {
     });
   });
 
-  describe('createOrder (online / Stripe)', () => {
+  describe('createOrder (online / Midtrans)', () => {
     it('creates a checkout session including the delivery fee', async () => {
       const req = createMockRequest({ user: { _id: USER_ID }, body: buildOrderBody({ paymentMethod: 'online' }) });
       const res = createMockResponse();
@@ -146,54 +146,63 @@ describe('controllers/order.controller', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(getLastJsonBody(res)).toEqual({
         success: true,
-        message: 'Stripe checkout session created',
-        url: 'https://checkout.stripe.com/session/1',
+        message: 'Midtrans checkout session created',
+        url: 'snap-redirect-url',
+        order: { _id: 'order-1' },
       });
     });
   });
 
-  describe('stripeVerify', () => {
+  describe('checkPaymentStatus', () => {
     beforeEach(() => {
-      (orderSvc.verifyStripePayment as jest.Mock).mockImplementation(
-        async (_userId: string, orderId: string, sessionId: string) => {
+      (orderSvc.checkOrderPaymentStatusService as jest.Mock).mockImplementation(
+        async (_userId: string, orderId: string) => {
           if (orderId === 'not-found') throw { status: 404, message: 'Order not found' };
-          if (sessionId === 'unpaid') throw { status: 400, message: 'Payment not completed or failed' };
-          return { _id: orderId, payment: true };
+          return { order: { _id: orderId, payment: true }, paymentState: 'paid' };
         }
       );
     });
 
     it('forwards 404 error to next when the order is missing', async () => {
-      const req = createMockRequest({ user: { _id: USER_ID }, body: { orderId: 'not-found', session_id: 'sess_1' } });
+      const req = createMockRequest({ user: { _id: USER_ID, role: 'user' }, params: { orderId: 'not-found' } });
       const res = createMockResponse();
       const next = jest.fn();
 
-      await orderController.stripeVerify(req, res, next);
+      await orderController.checkPaymentStatus(req, res, next);
       await flushAsync();
 
       expect(next).toHaveBeenCalledWith({ status: 404, message: 'Order not found' });
     });
 
-    it('forwards 400 error to next when stripe reports an unpaid session', async () => {
-      const req = createMockRequest({ user: { _id: USER_ID }, body: { orderId: ORDER_ID, session_id: 'unpaid' } });
-      const res = createMockResponse();
-      const next = jest.fn();
-
-      await orderController.stripeVerify(req, res, next);
-      await flushAsync();
-
-      expect(next).toHaveBeenCalledWith({ status: 400, message: 'Payment not completed or failed' });
-    });
-
-    it('marks the order as paid and clears the cart', async () => {
-      const req = createMockRequest({ user: { _id: USER_ID }, body: { orderId: ORDER_ID, session_id: 'sess_ok' } });
+    it('returns payment state and order when verified', async () => {
+      const req = createMockRequest({ user: { _id: USER_ID, role: 'user' }, params: { orderId: ORDER_ID } });
       const res = createMockResponse();
 
-      await orderController.stripeVerify(req, res, jest.fn());
+      await orderController.checkPaymentStatus(req, res, jest.fn());
       await flushAsync();
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(getLastJsonBody(res)).toMatchObject({ success: true, message: 'Payment Verified' });
+      expect(getLastJsonBody(res)).toMatchObject({ success: true, paymentState: 'paid' });
+    });
+  });
+
+  describe('midtransWebhook', () => {
+    it('forwards webhook payload to handleMidtransWebhookService and returns 200', async () => {
+      (orderSvc.handleMidtransWebhookService as jest.Mock).mockResolvedValueOnce({
+        success: true,
+        message: 'Payment verified via Midtrans webhook',
+      });
+      const req = createMockRequest({ body: { order_id: ORDER_ID, transaction_status: 'settlement' } });
+      const res = createMockResponse();
+
+      await orderController.midtransWebhook(req, res, jest.fn());
+      await flushAsync();
+
+      expect(orderSvc.handleMidtransWebhookService).toHaveBeenCalledWith({
+        order_id: ORDER_ID,
+        transaction_status: 'settlement',
+      });
+      expect(res.status).toHaveBeenCalledWith(200);
     });
   });
 
