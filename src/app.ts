@@ -32,26 +32,25 @@ if (process.env.NODE_ENV !== 'test') {
 
 const allowedOrigins = (() => {
   const prodOrigin = 'https://rupaka.fauki.com';
-  if (process.env.NODE_ENV === 'production') {
-    return [prodOrigin];
-  }
   const clientUrls =
     process.env.CLIENT_URL !== undefined
       ? process.env.CLIENT_URL.split(',')
           .map((o) => o.trim())
           .filter(Boolean)
       : [];
+  if (process.env.NODE_ENV === 'production') {
+    return clientUrls.length > 0 ? clientUrls : [prodOrigin];
+  }
   return clientUrls;
 })();
 
 const isLocalhostOrigin = (origin: string): boolean => {
-  return (
-    origin === 'http://localhost' ||
-    /^http:\/\/localhost:\d+$/.test(origin) ||
-    origin === 'http://127.0.0.1' ||
-    origin === 'http://::1' ||
-    origin === 'http://127.0.0.1:3000'
-  );
+  try {
+    const parsed = new URL(origin);
+    return parsed.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+  } catch {
+    return false;
+  }
 };
 
 app.use(
