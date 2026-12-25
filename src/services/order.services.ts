@@ -268,11 +268,27 @@ export const createOnlineOrder = async (userId: string, body: CreateOrderBody) =
 };
 
 export const verifyStripePayment = async (userId: string, orderId: string, session_id: string) => {
+  if (!mongoose.Types.ObjectId.isValid(orderId)) {
+    throw { status: 400, message: 'Invalid order ID' };
+  }
+
   const order = await Order.findById(orderId);
   if (!order) throw { status: 404, message: 'Order not found' };
 
+  if (order.user.toString() !== userId) {
+    throw { status: 403, message: 'Forbidden' };
+  }
+
+  if (order.payment === true || order.status === 'Placed') {
+    return order;
+  }
+
   const session = await stripe.checkout.sessions.retrieve(session_id);
   if (session.payment_status !== 'paid') throw { status: 400, message: 'Payment not completed or failed' };
+
+  if (session.metadata?.orderId !== orderId) {
+    throw { status: 400, message: 'Payment session does not match order' };
+  }
 
   const stripeAmountTotal = (session.amount_total ?? 0) / 100;
   if (Math.abs(stripeAmountTotal - order.totalAmount) > 1)
@@ -283,7 +299,15 @@ export const verifyStripePayment = async (userId: string, orderId: string, sessi
       orderAmount: order.totalAmount,
     };
 
-  const updatedOrder = await Order.findByIdAndUpdate(orderId, { status: 'Placed', payment: true }, { new: true });
+  const updatedOrder = await Order.findOneAndUpdate(
+    { _id: orderId, payment: false },
+    { status: 'Placed', payment: true },
+    { new: true }
+  );
+  if (!updatedOrder) {
+    return order;
+  }
+
   await clearUserCart(userId);
   await decrementProductStock(order.products);
   return updatedOrder;
@@ -309,7 +333,19 @@ export const handleStripeWebhookEvent = async (event: Stripe.Event) => {
       order,
     };
 
-  const updatedOrder = await Order.findByIdAndUpdate(orderId, { status: 'Placed', payment: true }, { new: true });
+  const updatedOrder = await Order.findOneAndUpdate(
+    { _id: orderId, payment: false },
+    { status: 'Placed', payment: true },
+    { new: true }
+  );
+  if (!updatedOrder) {
+    return {
+      success: true,
+      message: 'Payment already verified via webhook',
+      order,
+    };
+  }
+
   await clearUserCart(order.user.toString());
   await decrementProductStock(order.products);
   return {
