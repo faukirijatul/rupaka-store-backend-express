@@ -121,7 +121,10 @@ export const getAllOrders: RequestHandler = async (req, res) => {
 export const getOrderById: RequestHandler = async (req, res) => {
   try {
     const { orderId } = req.params;
-    const order = await orderSvc.getOrderByIdService(orderId);
+    const userId = req.user!._id.toString();
+    const isAdmin = req.user!.role === 'admin';
+
+    const order = await orderSvc.getOrderByIdService(orderId, userId, isAdmin);
     return res.status(200).json({ success: true, order });
   } catch (error: unknown) {
     const err = error as Record<string, unknown>;

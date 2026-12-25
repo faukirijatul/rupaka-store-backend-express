@@ -4,18 +4,16 @@ import { createMockRequest, createMockResponse, getLastJsonBody } from '../helpe
 jest.mock('../../src/services/order.services.js', () => ({
   __esModule: true,
   validateOrderAmounts: jest.fn().mockReturnValue({ valid: true, calculatedSubtotal: 200000, calculatedTotal: 220000 }),
-  checkProductsAvailability: jest
-    .fn()
-    .mockResolvedValue([
-      {
-        available: true,
-        productId: '64b7f1a2c3d4e5f607182931',
-        name: 'Kaos Polos',
-        size: 'M',
-        quantity: 2,
-        price: 100000,
-      },
-    ]),
+  checkProductsAvailability: jest.fn().mockResolvedValue([
+    {
+      available: true,
+      productId: '64b7f1a2c3d4e5f607182931',
+      name: 'Kaos Polos',
+      size: 'M',
+      quantity: 2,
+      price: 100000,
+    },
+  ]),
   buildOrderPayload: jest.fn().mockReturnValue({
     products: [{ product: '64b7f1a2c3d4e5f607182931', quantity: 2, size: 'M' }],
     amount: 200000,
@@ -39,7 +37,6 @@ jest.mock('../../src/services/order.services.js', () => ({
   updateOrderStatusService: jest.fn(),
 }));
 
-// eslint-disable-next-line import/first
 import * as orderSvc from '../../src/services/order.services.js';
 
 const USER_ID = '64b7f1a2c3d4e5f607182930';
@@ -248,14 +245,20 @@ describe('controllers/order.controller', () => {
 
   describe('getOrderById', () => {
     beforeEach(() => {
-      (orderSvc.getOrderByIdService as jest.Mock).mockImplementation(async (orderId: string) => {
-        if (orderId === 'not-found') throw { status: 404, message: 'Order not found' };
-        return { _id: orderId };
-      });
+      (orderSvc.getOrderByIdService as jest.Mock).mockImplementation(
+        async (orderId: string, userId: string, isAdmin: boolean) => {
+          if (orderId === 'not-found') throw { status: 404, message: 'Order not found' };
+          if (!isAdmin && userId !== USER_ID) throw { status: 403, message: 'Forbidden' };
+          return { _id: orderId };
+        }
+      );
     });
 
     it('responds 404 when the order does not exist', async () => {
-      const req = createMockRequest({ params: { orderId: 'not-found' } });
+      const req = createMockRequest({
+        user: { _id: USER_ID, role: 'user' },
+        params: { orderId: 'not-found' },
+      });
       const res = createMockResponse();
 
       await orderController.getOrderById(req, res, jest.fn());
@@ -263,12 +266,41 @@ describe('controllers/order.controller', () => {
       expect(res.status).toHaveBeenCalledWith(404);
     });
 
-    it('returns the populated order', async () => {
-      const req = createMockRequest({ params: { orderId: ORDER_ID } });
+    it('responds 403 when a non-admin accesses another user order', async () => {
+      const req = createMockRequest({
+        user: { _id: '64b7f1a2c3d4e5f607182999', role: 'user' },
+        params: { orderId: ORDER_ID },
+      });
       const res = createMockResponse();
 
       await orderController.getOrderById(req, res, jest.fn());
 
+      expect(res.status).toHaveBeenCalledWith(403);
+    });
+
+    it('returns the populated order for the owner', async () => {
+      const req = createMockRequest({
+        user: { _id: USER_ID, role: 'user' },
+        params: { orderId: ORDER_ID },
+      });
+      const res = createMockResponse();
+
+      await orderController.getOrderById(req, res, jest.fn());
+
+      expect(orderSvc.getOrderByIdService).toHaveBeenCalledWith(ORDER_ID, USER_ID, false);
+      expect(getLastJsonBody(res)).toMatchObject({ success: true, order: { _id: ORDER_ID } });
+    });
+
+    it('returns the populated order for an admin', async () => {
+      const req = createMockRequest({
+        user: { _id: '64b7f1a2c3d4e5f607182999', role: 'admin' },
+        params: { orderId: ORDER_ID },
+      });
+      const res = createMockResponse();
+
+      await orderController.getOrderById(req, res, jest.fn());
+
+      expect(orderSvc.getOrderByIdService).toHaveBeenCalledWith(ORDER_ID, '64b7f1a2c3d4e5f607182999', true);
       expect(getLastJsonBody(res)).toMatchObject({ success: true, order: { _id: ORDER_ID } });
     });
   });

@@ -376,15 +376,25 @@ export const getAllOrdersService = async (query: Record<string, unknown>) => {
 
 import type { FilterQuery } from 'mongoose';
 
-export const getOrderByIdService = async (orderId: string) => {
-  const order = await Order.findById(orderId)
-    .populate({
+export const getOrderByIdService = async (orderId: string, userId: string, isAdmin: boolean) => {
+  if (!mongoose.Types.ObjectId.isValid(orderId)) {
+    throw { status: 400, message: 'Invalid order ID' };
+  }
+
+  const order = await Order.findById(orderId);
+  if (!order) throw { status: 404, message: 'Order not found' };
+
+  if (!isAdmin && order.user.toString() !== userId) {
+    throw { status: 403, message: 'Forbidden' };
+  }
+  await order.populate([
+    {
       path: 'products.product',
       select: { name: 1, price: 1, image: { $slice: 1 } },
-    })
-    .populate({ path: 'user', select: 'email name' });
-
-  if (!order) throw { status: 404, message: 'Order not found' };
+    },
+    { path: 'user', select: 'email name' },
+  ]);
+  
   return order;
 };
 
