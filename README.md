@@ -140,7 +140,7 @@ Related: [Frontend repository](https://github.com/faukirijatul/ecommerce-fronten
 Key architectural decisions:
 
 - **Layered by responsibility** — routes declare the URL + guard contract, controllers delegate to
-  a thin service layer (`src/services/*.services.ts`), services own the business logic, models
+  a thin service layer (`src/services/*.service.ts`), services own the business logic, models
   describe persistence. Controllers stay free of Mongoose queries.
 - **Cookies over `localStorage`** — the browser never handles raw JWTs; the API issues `token`
   (5 minutes) and `refreshToken` (30 days) cookies and the frontend uses `withCredentials`.
@@ -183,8 +183,8 @@ ecommerce-backend-express/
 │   │   ├── cart.model.ts          # one cart per user with embedded line items
 │   │   └── order.model.ts         # order + embedded product/delivery subdocuments
 │   ├── schemas/                   # Zod request schemas
-│   │   ├── register.ts, login.ts, forgotPassword.ts, resetPassword.ts
-│   │   ├── profile.ts, placeOrder.ts, createProduct.ts
+│   │   ├── register.ts, login.ts, forgot-password.schema.ts, reset-password.schema.ts
+│   │   ├── profile.ts, place-order.schema.ts, create-product.schema.ts
 │   │   ├── cart.ts, order.ts      # cart item/bulk/update, order/stripe verify/status
 │   │   └── index.ts               # re-exports every schema
 │   ├── routes/
@@ -194,10 +194,10 @@ ecommerce-backend-express/
 │   │   ├── order.route.ts         # /api/v1/orders and /api/v1/webhook
 │   │   └── health.route.ts        # /api/v1/health (DB state + uptime)
 │   ├── services/
-│   │   ├── cart.services.ts       # cart business logic (add/update/remove/bulk)
-│   │   ├── order.services.ts      # order business logic (create/stripe/verify/update)
-│   │   ├── product.services.ts    # product business logic (CRUD/search/stock)
-│   │   └── user.services.ts       # user business logic (register/login/get/update)
+│   │   ├── cart.service.ts       # cart business logic (add/update/remove/bulk)
+│   │   ├── order.service.ts      # order business logic (create/stripe/verify/update)
+│   │   ├── product.service.ts    # product business logic (CRUD/search/stock)
+│   │   └── user.service.ts       # user business logic (register/login/get/update)
 │   ├── types/
 │   │   ├── index.ts               # Domain interfaces, request body types, enums
 │   │   └── express.d.ts           # `Request.user` augmentation
@@ -488,8 +488,8 @@ Test suites:
 | `tests/controllers/cart.controller.test.ts`    | Add/bulk add/update/remove, stock validation, cart creation                            |
 | `tests/controllers/order.controller.test.ts`   | Order creation, stock validation, verification, admin listing, status updates          |
 | `tests/controllers/webhook.test.ts`            | Stripe webhook signature handling and payment status update                            |
-| `tests/services/user.services.forgot.test.ts`  | Forgot-password token issuance and email dispatch                                      |
-| `tests/services/user.services.reset.test.ts`   | Reset-password token verification and password update                                  |
+| `tests/services/user.service.forgot.test.ts`  | Forgot-password token issuance and email dispatch                                      |
+| `tests/services/user.service.reset.test.ts`   | Reset-password token verification and password update                                  |
 | `tests/middleware/check-auth.test.ts`          | Missing cookies, valid access token, refresh flow, invalid token                       |
 | `tests/middleware/check-role.test.ts`          | Role guard allow/deny                                                                  |
 | `tests/utils/jwt.test.ts`                      | Cookie issuance and removal                                                            |
