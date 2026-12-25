@@ -43,8 +43,8 @@ export const getAllProductsService = async (query: Record<string, unknown>) => {
   const subCategory = query.subCategory;
   const sortBy = (query.sortBy as string) || 'createdAt';
   const sortOrder = (query.sortOrder as string) || 'desc';
-  const page = Math.max(1, parseInt(query.page as string, 10));
-  const limit = Math.min(Math.max(1, parseInt(query.limit as string, 10)), MAX_LIMIT);
+  const page = Math.max(1, parseInt(query.page as string, 10) || 1);
+  const limit = Math.min(Math.max(1, parseInt(query.limit as string, 10) || 10), MAX_LIMIT);
   const skip = (page - 1) * limit;
 
   const filter: Record<string, unknown> = {};
