@@ -1,7 +1,7 @@
 import * as cartController from '../../src/controllers/cart.controller.js';
 import { createMockRequest, createMockResponse, getLastJsonBody } from '../helpers/mockExpress.js';
 
-jest.mock('../../src/services/cart.services.js', () => ({
+jest.mock('../../src/services/cart.service.js', () => ({
   __esModule: true,
   addToCartService: jest.fn().mockImplementation(async (userId: string, body: any) => {
     if (!body.productId || !body.size || !body.quantity)
@@ -26,7 +26,7 @@ jest.mock('../../src/services/cart.services.js', () => ({
   }),
 }));
 
-import * as cartSvc from '../../src/services/cart.services.js';
+import * as cartSvc from '../../src/services/cart.service.js';
 
 const USER_ID = '64b7f1a2c3d4e5f607182930';
 const PRODUCT_ID = '64b7f1a2c3d4e5f607182931';

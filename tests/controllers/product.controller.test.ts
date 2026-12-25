@@ -1,7 +1,7 @@
 import * as productController from '../../src/controllers/product.controller.js';
 import { createMockRequest, createMockResponse, getLastJsonBody } from '../helpers/mockExpress.js';
 
-jest.mock('../../src/services/product.services.js', () => ({
+jest.mock('../../src/services/product.service.js', () => ({
   __esModule: true,
   addProductService: jest.fn().mockImplementation(async (body: any, files: any[]) => {
     if (!files || files.length === 0) throw { status: 400, message: 'Image is required' };
@@ -17,7 +17,7 @@ jest.mock('../../src/services/product.services.js', () => ({
   deleteProductService: jest.fn(),
 }));
 
-import * as productSvc from '../../src/services/product.services.js';
+import * as productSvc from '../../src/services/product.service.js';
 
 const flushAsync = () => new Promise((resolve) => setImmediate(resolve));
 

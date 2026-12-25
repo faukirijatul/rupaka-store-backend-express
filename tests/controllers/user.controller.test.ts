@@ -1,7 +1,7 @@
 import * as userController from '../../src/controllers/user.controller.js';
 import { createMockRequest, createMockResponse, getLastJsonBody } from '../helpers/mockExpress.js';
 
-jest.mock('../../src/services/user.services.js', () => ({
+jest.mock('../../src/services/user.service.js', () => ({
   __esModule: true,
   registerService: jest.fn().mockImplementation(async (body: any) => {
     if (body.email === 'banned@test.com') throw { status: 400, message: 'User already exists' };
@@ -19,7 +19,7 @@ jest.mock('../../src/services/user.services.js', () => ({
   logoutService: jest.fn().mockReturnValue({ success: true, message: 'Logout successful' }),
 }));
 
-import * as userSvc from '../../src/services/user.services.js';
+import * as userSvc from '../../src/services/user.service.js';
 
 const flushAsync = () => new Promise((resolve) => setImmediate(resolve));
 

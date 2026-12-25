@@ -5,11 +5,11 @@ import { checkAuth } from '@/middleware/check-auth.js';
 import { authLimiter } from '@/middleware/rate-limit.js';
 import { validate } from '@/middleware/validate.js';
 import { checkRole } from '@/middleware/check-role.js';
-import { registerSchema } from '@/schemas/register.js';
-import { loginSchema } from '@/schemas/login.js';
-import { forgotSchema } from '@/schemas/forgotPassword.js';
-import { resetPasswordSchema } from '@/schemas/resetPassword.js';
-import { updateUserSchema } from '@/schemas/profile.js';
+import { registerSchema } from '@/schemas/register.schema.js';
+import { loginSchema } from '@/schemas/login.schema.js';
+import { forgotSchema } from '@/schemas/forgot-password.schema.js';
+import { resetPasswordSchema } from '@/schemas/reset-password.schema.js';
+import { updateUserSchema } from '@/schemas/profile.schema.js';
 
 const router = express.Router();
 

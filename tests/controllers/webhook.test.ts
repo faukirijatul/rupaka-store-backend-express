@@ -1,7 +1,7 @@
 import * as orderController from '../../src/controllers/order.controller.js';
 import { createMockRequest, createMockResponse, getLastJsonBody } from '../helpers/mockExpress.js';
 
-jest.mock('../../src/services/order.services.js', () => ({
+jest.mock('../../src/services/order.service.js', () => ({
   __esModule: true,
   handleStripeWebhookEvent: jest.fn().mockImplementation(async (_event: any) => {
     throw new Error('Not implemented');
@@ -9,7 +9,7 @@ jest.mock('../../src/services/order.services.js', () => ({
 }));
 
 // eslint-disable-next-line import/first
-import * as orderSvc from '../../src/services/order.services.js';
+import * as orderSvc from '../../src/services/order.service.js';
 
 beforeEach(() => {
   jest.clearAllMocks();
