@@ -127,21 +127,6 @@ export const clearUserCart = async (userId: string) => {
   await Cart.findOneAndUpdate({ user: userId }, { $set: { products: [] } }, { new: true });
 };
 
-export const createStripeCheckoutSession = async (
-  savedOrderId: mongoose.Types.ObjectId,
-  lineItems: Stripe.Checkout.SessionCreateParams.LineItem[],
-  totalAmount: string
-) => {
-  return stripe.checkout.sessions.create({
-    payment_method_types: ['card'],
-    line_items: lineItems,
-    mode: 'payment',
-    success_url: `${process.env.ORIGIN}/success?orderId=${savedOrderId}&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${process.env.ORIGIN}/cart`,
-    metadata: { userId: '', totalAmount, orderId: savedOrderId.toString() },
-  });
-};
-
 export const createCODOrder = async (userId: string, body: CreateOrderBody) => {
   if (!body.products || body.products.length === 0) throw { status: 400, message: 'No products found' };
   if (!body.products.every((p) => Number.isInteger(p.quantity) && p.quantity >= 1))
