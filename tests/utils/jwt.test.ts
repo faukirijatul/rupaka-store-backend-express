@@ -2,13 +2,28 @@ import jwt from 'jsonwebtoken';
 import type { HydratedDocument } from 'mongoose';
 
 import type { IUser } from '../../src/types/index.js';
-import { createToken, removeToken } from '../../src/utils/jwt.js';
+import { createAccessToken, createToken, removeToken } from '../../src/utils/jwt.js';
 import { createMockResponse } from '../helpers/mockExpress.js';
 
 const createUser = (id = '64b7f1a2c3d4e5f607182930'): HydratedDocument<IUser> =>
   ({ _id: { toString: () => id } }) as unknown as HydratedDocument<IUser>;
 
 describe('utils/jwt', () => {
+  describe('createAccessToken', () => {
+    it('sets only the access token cookie', () => {
+      const res = createMockResponse();
+
+      createAccessToken(createUser(), res);
+
+      expect(res.cookie).toHaveBeenCalledTimes(1);
+      expect(res.cookie).toHaveBeenCalledWith(
+        'token',
+        expect.any(String),
+        expect.objectContaining({ maxAge: 5 * 60 * 1000 })
+      );
+    });
+  });
+
   describe('createToken', () => {
     it('sets an access token and a refresh token cookie', () => {
       const res = createMockResponse();

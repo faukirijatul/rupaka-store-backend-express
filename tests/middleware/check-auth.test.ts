@@ -8,7 +8,6 @@ jest.mock('../../src/models/user.model.js', () => ({
   default: { findById: jest.fn() },
 }));
 
-// eslint-disable-next-line import/first
 import User from '../../src/models/user.model.js';
 
 const mockedFindById = User.findById as unknown as jest.Mock;
@@ -170,8 +169,8 @@ describe('middleware/checkAuth', () => {
     expect(res.cookie).not.toHaveBeenCalled();
   });
 
-  it('refreshes the access token when access token is expired but refresh token is valid', async () => {
-    const user = { _id: USER_ID, role: 'user', save: jest.fn().mockResolvedValue(undefined) };
+  it('refreshes only the access token when access token is expired without rotating tokenVersion', async () => {
+    const user = { _id: USER_ID, role: 'user', tokenVersion: 1, save: jest.fn().mockResolvedValue(undefined) };
     mockedFindById.mockResolvedValue(user);
 
     const expiredToken = jwt.sign({ id: USER_ID, tokenVersion: 1 }, process.env.JWT_SECRET as string, {
@@ -179,7 +178,7 @@ describe('middleware/checkAuth', () => {
     });
 
     const req = createMockRequest({
-      cookies: { token: expiredToken, refreshToken: signRefreshToken() },
+      cookies: { token: expiredToken, refreshToken: signRefreshToken(USER_ID, 1) },
     });
     const res = createMockResponse();
     const next = jest.fn();
@@ -188,7 +187,33 @@ describe('middleware/checkAuth', () => {
 
     expect(next).toHaveBeenCalledTimes(1);
     expect(req.user).toEqual(user);
+    expect(res.cookie).toHaveBeenCalledTimes(1);
     expect(res.cookie).toHaveBeenCalledWith('token', expect.any(String), expect.any(Object));
-    expect(user.save).toHaveBeenCalledTimes(1);
+    expect(user.tokenVersion).toBe(1);
+    expect(user.save).not.toHaveBeenCalled();
+  });
+
+  it('allows concurrent requests with the same expired access token and refresh token to succeed', async () => {
+    const user = { _id: USER_ID, role: 'user', tokenVersion: 1, save: jest.fn().mockResolvedValue(undefined) };
+    mockedFindById.mockResolvedValue(user);
+
+    const expiredToken = jwt.sign({ id: USER_ID, tokenVersion: 1 }, process.env.JWT_SECRET as string, {
+      expiresIn: '0s',
+    });
+    const refreshToken = signRefreshToken(USER_ID, 1);
+
+    const req1 = createMockRequest({ cookies: { token: expiredToken, refreshToken } });
+    const req2 = createMockRequest({ cookies: { token: expiredToken, refreshToken } });
+    const res1 = createMockResponse();
+    const res2 = createMockResponse();
+    const next1 = jest.fn();
+    const next2 = jest.fn();
+
+    await Promise.all([checkAuth(req1, res1, next1), checkAuth(req2, res2, next2)]);
+
+    expect(next1).toHaveBeenCalledTimes(1);
+    expect(next2).toHaveBeenCalledTimes(1);
+    expect(user.tokenVersion).toBe(1);
+    expect(user.save).not.toHaveBeenCalled();
   });
 });

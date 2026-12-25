@@ -33,7 +33,8 @@ export const swaggerSpec = {
         type: 'apiKey',
         in: 'cookie',
         name: 'token',
-        description: 'Falls back to the `refreshToken` cookie when `token` is expired.',
+        description:
+          'Falls back to the `refreshToken` cookie when `token` is expired and reissues only a new `token` cookie without rotating `tokenVersion` (so concurrent requests do not race). `tokenVersion` is incremented on password reset.',
       },
     },
     schemas: {
