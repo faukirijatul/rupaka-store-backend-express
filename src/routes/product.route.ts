@@ -1,11 +1,11 @@
 import express from 'express';
-import * as productController from '@/controllers/product.controller.js';
-import upload from '@/middleware/multer.js';
-import { checkAuth } from '@/middleware/check-auth.js';
-import { apiWriteLimiter } from '@/middleware/rate-limit.js';
-import { checkRole } from '@/middleware/check-role.js';
-import { productSchema } from '@/schemas/create-product.schema.js';
-import { validate } from '@/middleware/validate.js';
+import * as productController from '../controllers/product.controller.js';
+import upload from '../middleware/multer.js';
+import { checkAuth } from '../middleware/check-auth.js';
+import { apiWriteLimiter } from '../middleware/rate-limit.js';
+import { checkRole } from '../middleware/check-role.js';
+import { productSchema } from '../schemas/create-product.schema.js';
+import { validate } from '../middleware/validate.js';
 
 const router = express.Router();
 

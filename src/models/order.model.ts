@@ -1,6 +1,6 @@
 import mongoose, { Schema } from 'mongoose';
 
-import type { IDeliveryData, IOrder, IOrderProduct, OrderStatus } from '@/types/index.js';
+import type { IDeliveryData, IOrder, IOrderProduct, OrderStatus } from '../types/index.js';
 
 const ORDER_STATUSES: OrderStatus[] = [
   'Unpaid',

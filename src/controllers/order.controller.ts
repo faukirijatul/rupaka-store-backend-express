@@ -1,9 +1,9 @@
 import type { RequestHandler } from 'express';
 
-import * as orderSvc from '@/services/order.service.js';
-import type { CreateOrderBody, VerifyStripeBody } from '@/types/index.js';
-import { AppError } from '@/utils/app-error.js';
-import { asyncHandler } from '@/utils/async-handler.js';
+import * as orderSvc from '../services/order.service.js';
+import type { CreateOrderBody, VerifyStripeBody } from '../types/index.js';
+import { AppError } from '../utils/app-error.js';
+import { asyncHandler } from '../utils/async-handler.js';
 
 export const createOrder: RequestHandler = asyncHandler(async (req, res) => {
   const userId = req.user!._id.toString();

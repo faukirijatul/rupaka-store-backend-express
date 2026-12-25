@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 
-import type { Role } from '@/types/index.js';
+import type { Role } from '../types/index.js';
 
 export const checkRole = (role: Role): RequestHandler => {
   return (req, res, next) => {

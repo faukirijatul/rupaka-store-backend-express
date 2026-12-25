@@ -1,6 +1,6 @@
 import mongoose, { Schema } from 'mongoose';
 
-import type { IUser } from '@/types/index.js';
+import type { IUser } from '../types/index.js';
 
 const userSchema = new Schema<IUser>(
   {

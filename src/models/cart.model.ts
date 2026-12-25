@@ -1,6 +1,6 @@
 import mongoose, { Schema } from 'mongoose';
 
-import type { ICart, ICartProduct } from '@/types/index.js';
+import type { ICart, ICartProduct } from '../types/index.js';
 
 const cartProductSchema = new Schema<ICartProduct>(
   {

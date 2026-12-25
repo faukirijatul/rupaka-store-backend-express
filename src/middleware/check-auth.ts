@@ -1,8 +1,8 @@
 import type { RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
 
-import User from '@/models/user.model.js';
-import { createAccessToken } from '@/utils/jwt.js';
+import User from '../models/user.model.js';
+import { createAccessToken } from '../utils/jwt.js';
 
 const isExpiredError = (error: unknown): boolean => {
   return error instanceof Error && error.name === 'TokenExpiredError';

@@ -2,10 +2,10 @@ import Stripe from 'stripe';
 import mongoose, { type FilterQuery } from 'mongoose';
 import 'dotenv/config';
 
-import Order from '@/models/order.model.js';
-import Cart from '@/models/cart.model.js';
-import Product from '@/models/product.model.js';
-import type { CreateOrderBody, IOrder, OrderStatus, PaymentMethod } from '@/types/index.js';
+import Order from '../models/order.model.js';
+import Cart from '../models/cart.model.js';
+import Product from '../models/product.model.js';
+import type { CreateOrderBody, IOrder, OrderStatus, PaymentMethod } from '../types/index.js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string);
 const SERVER_DELIVERY_FEE = Number(process.env.DELIVERY_FEE) || 10000;
