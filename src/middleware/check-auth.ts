@@ -92,3 +92,53 @@ export const checkAuth: RequestHandler = async (req, res, next) => {
     });
   }
 };
+
+export const optionalAuth: RequestHandler = async (req, _res, next) => {
+  try {
+    const token = req.cookies?.token as string | undefined;
+    const refreshToken = req.cookies?.refreshToken as string | undefined;
+
+    if (!token && !refreshToken) {
+      next();
+      return;
+    }
+
+    if (token) {
+      try {
+        const decodedToken = jwt.verify(token, process.env.JWT_SECRET as string) as jwt.JwtPayload;
+        const user = await User.findById(decodedToken.id).select('-password');
+        if (user && (decodedToken.tokenVersion ?? 1) === (user.tokenVersion ?? 1)) {
+          req.user = user;
+          next();
+          return;
+        }
+        if (user) {
+          next();
+          return;
+        }
+      } catch (error) {
+        if (!isExpiredError(error)) {
+          next();
+          return;
+        }
+      }
+    }
+
+    if (refreshToken) {
+      try {
+        const decodedToken = jwt.verify(refreshToken, process.env.JWT_REFRESH_TOKEN_SECRET as string) as jwt.JwtPayload;
+        const user = await User.findById(decodedToken.id).select('-password');
+        if (user && (decodedToken.tokenVersion ?? 1) === (user.tokenVersion ?? 1)) {
+          createAccessToken(user, _res);
+          req.user = user;
+        }
+      } catch {
+        // Unauthenticated session check should not fail with 401/403.
+      }
+    }
+
+    next();
+  } catch {
+    next();
+  }
+};

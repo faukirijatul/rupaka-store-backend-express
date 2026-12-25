@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 
-import { checkAuth } from '../../src/middleware/check-auth.js';
+import { checkAuth, optionalAuth } from '../../src/middleware/check-auth.js';
 import { createMockRequest, createMockResponse, getLastJsonBody } from '../helpers/mockExpress.js';
 
 jest.mock('../../src/models/user.model.js', () => ({
@@ -215,5 +215,69 @@ describe('middleware/checkAuth', () => {
     expect(next2).toHaveBeenCalledTimes(1);
     expect(user.tokenVersion).toBe(1);
     expect(user.save).not.toHaveBeenCalled();
+  });
+});
+
+describe('middleware/optionalAuth', () => {
+  it('calls next without error when no auth cookies are present', async () => {
+    const req = createMockRequest();
+    const res = createMockResponse();
+    const next = jest.fn();
+
+    await optionalAuth(req, res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(req.user).toBeUndefined();
+    expect(res.status).not.toHaveBeenCalled();
+  });
+
+  it('calls next without error when access token is invalid', async () => {
+    const req = createMockRequest({ cookies: { token: 'invalid-jwt' } });
+    const res = createMockResponse();
+    const next = jest.fn();
+
+    await optionalAuth(req, res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(req.user).toBeUndefined();
+    expect(res.status).not.toHaveBeenCalled();
+  });
+
+  it('attaches user when access token is valid', async () => {
+    const user = { _id: USER_ID, role: 'user', tokenVersion: 1 };
+    const select = jest.fn().mockResolvedValue(user);
+    mockedFindById.mockReturnValue({ select });
+
+    const req = createMockRequest({ cookies: { token: signAccessToken(USER_ID, 1) } });
+    const res = createMockResponse();
+    const next = jest.fn();
+
+    await optionalAuth(req, res, next);
+
+    expect(select).toHaveBeenCalledWith('-password');
+    expect(req.user).toEqual(user);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes access token and attaches user when access token expired and refresh token is valid', async () => {
+    const user = { _id: USER_ID, role: 'user', tokenVersion: 1 };
+    const select = jest.fn().mockResolvedValue(user);
+    mockedFindById.mockReturnValue({ select });
+
+    const expiredToken = jwt.sign({ id: USER_ID, tokenVersion: 1 }, process.env.JWT_SECRET as string, {
+      expiresIn: '0s',
+    });
+
+    const req = createMockRequest({
+      cookies: { token: expiredToken, refreshToken: signRefreshToken(USER_ID, 1) },
+    });
+    const res = createMockResponse();
+    const next = jest.fn();
+
+    await optionalAuth(req, res, next);
+
+    expect(res.cookie).toHaveBeenCalledWith('token', expect.any(String), expect.any(Object));
+    expect(req.user).toEqual(user);
+    expect(next).toHaveBeenCalledTimes(1);
   });
 });
