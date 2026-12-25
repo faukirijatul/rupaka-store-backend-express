@@ -2,12 +2,12 @@ import bcrypt from 'bcrypt';
 import validator from 'validator';
 import crypto from 'crypto';
 
-import User from '@/models/user.model.js';
-import type { IUser } from '@/types/index.js';
-import { createToken, removeToken } from '@/utils/jwt.js';
-import { sendEmailQuiet, sendEmail } from '@/utils/email.js';
-import { welcomeEmailTemplate, welcomeEmailText } from '@/utils/email-templates.js';
-import { resetPasswordEmailTemplate } from '@/utils/email-templates.js';
+import User from '../models/user.model.js';
+import type { IUser } from '../types/index.js';
+import { createToken, removeToken } from '../utils/jwt.js';
+import { sendEmailQuiet, sendEmail } from '../utils/email.js';
+import { welcomeEmailTemplate, welcomeEmailText } from '../utils/email-templates.js';
+import { resetPasswordEmailTemplate } from '../utils/email-templates.js';
 
 export interface RegisterInput {
   name: string;

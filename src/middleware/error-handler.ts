@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler } from 'express';
 
-import { AppError } from '@/utils/app-error.js';
+import { AppError } from '../utils/app-error.js';
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof AppError) {
