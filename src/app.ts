@@ -11,6 +11,7 @@ import userRouter from './routes/user.route.js';
 import productRouter from './routes/product.route.js';
 import cartRouter from './routes/cart.route.js';
 import orderRouter from './routes/order.route.js';
+import shippingRouter from './routes/shipping.route.js';
 import healthRouter from './routes/health.route.js';
 import { errorHandler } from './middleware/error-handler.js';
 
@@ -22,7 +23,7 @@ app.disable('x-powered-by');
 
 connectDb();
 
-app.use(express.json({ limit: '1mb', type: (req: any) => !req.path.includes('webhook') }));
+app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
@@ -106,7 +107,8 @@ app.get('/', (req, res) => {
       `${apiVersion}/users/me`,
       `${apiVersion}/cart`,
       `${apiVersion}/orders`,
-      `${apiVersion}/webhook`,
+      `${apiVersion}/shipping`,
+      `${apiVersion}/webhooks/midtrans`,
     ],
   });
 });
@@ -117,6 +119,7 @@ app.use(apiVersion, userRouter);
 app.use(`${apiVersion}/products`, productRouter);
 app.use(`${apiVersion}/cart`, cartRouter);
 app.use(apiVersion, orderRouter);
+app.use(`${apiVersion}/shipping`, shippingRouter);
 app.use(`${apiVersion}/health`, healthRouter);
 
 app.use(errorHandler);
