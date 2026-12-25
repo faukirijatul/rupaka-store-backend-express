@@ -4,7 +4,6 @@ import * as userController from '@/controllers/user.controller.js';
 import { checkAuth } from '@/middleware/check-auth.js';
 import { authLimiter } from '@/middleware/rate-limit.js';
 import { validate } from '@/middleware/validate.js';
-import { checkRole } from '@/middleware/check-role.js';
 import { registerSchema } from '@/schemas/register.schema.js';
 import { loginSchema } from '@/schemas/login.schema.js';
 import { forgotSchema } from '@/schemas/forgot-password.schema.js';
