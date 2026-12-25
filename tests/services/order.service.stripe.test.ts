@@ -36,7 +36,7 @@ jest.mock('../../src/models/product.model.js', () => ({
 import Order from '../../src/models/order.model.js';
 import Cart from '../../src/models/cart.model.js';
 import Product from '../../src/models/product.model.js';
-import { verifyStripePayment, handleStripeWebhookEvent } from '../../src/services/order.services.js';
+import { verifyStripePayment, handleStripeWebhookEvent } from '../../src/services/order.service.js';
 
 const USER_ID = '64b7f1a2c3d4e5f607182930';
 const OTHER_USER_ID = '64b7f1a2c3d4e5f607182999';
@@ -57,7 +57,7 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-describe('services/order.services (Stripe verification & webhook)', () => {
+describe('services/order.service (Stripe verification & webhook)', () => {
   describe('verifyStripePayment', () => {
     it('throws 400 for an invalid orderId format', async () => {
       await expect(verifyStripePayment(USER_ID, 'not-an-id', 'sess_1')).rejects.toMatchObject({

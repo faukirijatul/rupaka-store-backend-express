@@ -1,4 +1,4 @@
-import { forgotPasswordService } from '../../src/services/user.services.js';
+import { forgotPasswordService } from '../../src/services/user.service.js';
 import User from '../../src/models/user.model.js';
 import * as emailSvc from '../../src/utils/email.js';
 
@@ -17,7 +17,7 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-describe('services/user.services - forgotPasswordService', () => {
+describe('services/user.service - forgotPasswordService', () => {
   it('throws 400 for invalid email', async () => {
     await expect(forgotPasswordService('not-an-email')).rejects.toMatchObject({ status: 400 });
   });

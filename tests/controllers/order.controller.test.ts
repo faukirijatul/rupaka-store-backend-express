@@ -2,7 +2,7 @@ import * as orderController from '../../src/controllers/order.controller.js';
 import { AppError } from '../../src/utils/app-error.js';
 import { createMockRequest, createMockResponse, getLastJsonBody } from '../helpers/mockExpress.js';
 
-jest.mock('../../src/services/order.services.js', () => ({
+jest.mock('../../src/services/order.service.js', () => ({
   __esModule: true,
   validateOrderAmounts: jest.fn().mockReturnValue({ valid: true, calculatedSubtotal: 200000, calculatedTotal: 220000 }),
   checkProductsAvailability: jest.fn().mockResolvedValue([
@@ -38,7 +38,7 @@ jest.mock('../../src/services/order.services.js', () => ({
   updateOrderStatusService: jest.fn(),
 }));
 
-import * as orderSvc from '../../src/services/order.services.js';
+import * as orderSvc from '../../src/services/order.service.js';
 
 const USER_ID = '64b7f1a2c3d4e5f607182930';
 const PRODUCT_ID = '64b7f1a2c3d4e5f607182931';

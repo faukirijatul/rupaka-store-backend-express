@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { resetPasswordService } from '../../src/services/user.services.js';
+import { resetPasswordService } from '../../src/services/user.service.js';
 import User from '../../src/models/user.model.js';
 
 jest.mock('../../src/models/user.model.js', () => ({
@@ -11,7 +11,7 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-describe('services/user.services - resetPasswordService', () => {
+describe('services/user.service - resetPasswordService', () => {
   it('throws 400 when token is missing', async () => {
     await expect(resetPasswordService('', 'newpassword123')).rejects.toMatchObject({ status: 400 });
   });

@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { deliverySchema } from './placeOrder.js';
+import { deliverySchema } from './place-order.schema.js';
 
 export const orderSchema = z.object({
   paymentMethod: z.enum(['cod', 'online']),

@@ -3,7 +3,7 @@ import * as orderController from '@/controllers/order.controller.js';
 import { checkAuth } from '@/middleware/check-auth.js';
 import { apiWriteLimiter } from '@/middleware/rate-limit.js';
 import { validate } from '@/middleware/validate.js';
-import { orderSchema, stripeVerifySchema, orderStatusSchema } from '@/schemas/order.js';
+import { orderSchema, stripeVerifySchema, orderStatusSchema } from '@/schemas/order.schema.js';
 import { checkRole } from '@/middleware/check-role.js';
 
 const router = express.Router();

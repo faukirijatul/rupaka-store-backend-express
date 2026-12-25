@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 
-import * as orderSvc from '@/services/order.services.js';
+import * as orderSvc from '@/services/order.service.js';
 import type { CreateOrderBody, VerifyStripeBody } from '@/types/index.js';
 import { AppError } from '@/utils/app-error.js';
 import { asyncHandler } from '@/utils/async-handler.js';

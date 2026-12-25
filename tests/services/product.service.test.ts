@@ -18,7 +18,7 @@ jest.mock('../../src/config/cloudinary.js', () => ({
 }));
 
 import Product from '../../src/models/product.model.js';
-import { getAllProductsService } from '../../src/services/product.services.js';
+import { getAllProductsService } from '../../src/services/product.service.js';
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -26,7 +26,7 @@ beforeEach(() => {
   (Product.countDocuments as jest.Mock).mockResolvedValue(25);
 });
 
-describe('services/product.services (getAllProductsService pagination)', () => {
+describe('services/product.service (getAllProductsService pagination)', () => {
   it('defaults to page=1 and limit=10 when query params are omitted', async () => {
     const result = await getAllProductsService({});
 
