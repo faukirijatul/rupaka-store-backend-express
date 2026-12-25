@@ -489,7 +489,7 @@ export const swaggerSpec = {
           {
             name: 'limit',
             in: 'query',
-            schema: { type: 'integer', minimum: 1, default: 40 },
+            schema: { type: 'integer', minimum: 1, maximum: 100, default: 10 },
           },
         ],
         responses: {
@@ -918,6 +918,7 @@ export const swaggerSpec = {
             },
           }),
           '401': errorResponse('Unauthorized'),
+          '403': errorResponse('Forbidden (admin role required)'),
           '500': errorResponse('Failed to retrieve orders'),
         },
       },
@@ -927,7 +928,7 @@ export const swaggerSpec = {
         tags: ['Orders'],
         summary: 'Confirm a Stripe payment',
         description:
-          'Called by the frontend success page. Marks the order `Placed` with `payment: true` and clears the cart once Stripe reports the session as paid.',
+          'Called by the frontend success page. Only the order owner may verify it. Idempotent: if already `Placed` with `payment: true`, returns the order without decrementing stock again.',
         security: authRefs,
         requestBody: {
           required: true,
@@ -953,8 +954,9 @@ export const swaggerSpec = {
               order: { $ref: '#/components/schemas/Order' },
             },
           }),
-          '400': errorResponse('Payment not completed or failed'),
+          '400': errorResponse('Invalid order ID, payment not completed, or session does not match order'),
           '401': errorResponse('Unauthorized'),
+          '403': errorResponse('Forbidden (not the order owner)'),
           '404': errorResponse('Order not found'),
           '500': errorResponse('Stripe verify failed'),
         },
@@ -971,7 +973,8 @@ export const swaggerSpec = {
       ],
       get: {
         tags: ['Orders'],
-        summary: 'Get a single order',
+        summary: 'Get a single order (owner or admin)',
+        description: 'Accessible only by the order owner or an admin.',
         security: authRefs,
         responses: {
           '200': jsonResponse('Order', {
@@ -981,14 +984,16 @@ export const swaggerSpec = {
               order: { $ref: '#/components/schemas/Order' },
             },
           }),
+          '400': errorResponse('Invalid order ID'),
           '401': errorResponse('Unauthorized'),
+          '403': errorResponse('Forbidden (not the order owner or admin)'),
           '404': errorResponse('Order not found'),
           '500': errorResponse('Failed to retrieve order'),
         },
       },
       put: {
         tags: ['Orders'],
-        summary: "Update an order's status",
+        summary: "Update an order's status (admin)",
         security: authRefs,
         requestBody: {
           required: true,
@@ -1018,6 +1023,7 @@ export const swaggerSpec = {
           }),
           '400': errorResponse('Invalid status'),
           '401': errorResponse('Unauthorized'),
+          '403': errorResponse('Forbidden (admin role required)'),
           '404': errorResponse('Order not found'),
           '500': errorResponse('Failed to update order status'),
         },
