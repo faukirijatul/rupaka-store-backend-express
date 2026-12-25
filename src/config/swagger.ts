@@ -426,6 +426,28 @@ export const swaggerSpec = {
         },
       },
     },
+    '/auth/session': {
+      get: {
+        tags: ['Users'],
+        summary: 'Check the current authentication session',
+        description:
+          'Always returns 200 OK. Returns `authenticated: true` and the current `user` when a valid session cookie is present, or `authenticated: false` and `user: null` otherwise.',
+        security: noAuth,
+        responses: {
+          '200': jsonResponse('Session status', {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean', example: true },
+              authenticated: { type: 'boolean' },
+              user: {
+                allOf: [{ $ref: '#/components/schemas/User' }],
+                nullable: true,
+              },
+            },
+          }),
+        },
+      },
+    },
     '/auth/logout': {
       post: {
         tags: ['Users'],

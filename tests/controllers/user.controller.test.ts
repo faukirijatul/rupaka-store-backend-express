@@ -91,6 +91,38 @@ describe('controllers/user.controller', () => {
     });
   });
 
+  describe('getSession', () => {
+    it('returns authenticated false and null user when unauthenticated', async () => {
+      const req = createMockRequest();
+      const res = createMockResponse();
+
+      await userController.getSession(req, res, jest.fn());
+      await flushAsync();
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(getLastJsonBody(res)).toEqual({
+        success: true,
+        authenticated: false,
+        user: null,
+      });
+    });
+
+    it('returns authenticated true and user without password when authenticated', async () => {
+      const req = createMockRequest({ user: { _id: 'u1', name: 'Budi', password: 'secret' } });
+      const res = createMockResponse();
+
+      await userController.getSession(req, res, jest.fn());
+      await flushAsync();
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(getLastJsonBody(res)).toEqual({
+        success: true,
+        authenticated: true,
+        user: { _id: 'u1', name: 'Budi' },
+      });
+    });
+  });
+
   describe('getUserProfile', () => {
     it('forwards 400 error to next when missing', async () => {
       const err = { status: 400, message: 'User not found' };

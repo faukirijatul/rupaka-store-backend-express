@@ -15,6 +15,28 @@ export const login: RequestHandler = asyncHandler(async (req, res) => {
   return res.status(200).json(result);
 });
 
+export const getSession: RequestHandler = asyncHandler((req, res) => {
+  if (!req.user) {
+    return res.status(200).json({
+      success: true,
+      authenticated: false,
+      user: null,
+    });
+  }
+
+  const rawUser =
+    typeof (req.user as { toObject?: () => unknown }).toObject === 'function'
+      ? (req.user as { toObject: () => Record<string, unknown> }).toObject()
+      : { ...(req.user as unknown as Record<string, unknown>) };
+  const { password: _pw, ...safeUser } = rawUser;
+
+  return res.status(200).json({
+    success: true,
+    authenticated: true,
+    user: safeUser,
+  });
+});
+
 export const getUserProfile: RequestHandler = asyncHandler(async (req, res) => {
   const userId = req.user!._id.toString();
   const result = await userSvc.getUserProfileService(userId);
