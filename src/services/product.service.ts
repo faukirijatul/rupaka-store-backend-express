@@ -11,6 +11,7 @@ interface AddProductInput {
   name: string;
   description: string;
   price: number;
+  weight?: number;
   category: string;
   subCategory: string;
   sizes: IProductSize[];
@@ -95,6 +96,7 @@ export const getProductByIdService = async (id: string) => {
     name: product.name,
     description: product.description,
     price: product.price,
+    weight: product.weight ?? 250,
     image: product.image.map((img) => ({ url: img.url })),
     category: product.category,
     subCategory: product.subCategory,
@@ -113,6 +115,7 @@ interface UpdateProductInput {
   name?: string;
   description?: string;
   price?: number;
+  weight?: number;
   category?: string;
   subCategory?: string;
   sizes?: IProductSize[];
@@ -136,6 +139,7 @@ export const updateProductService = async (id: string, body: UpdateProductInput,
   product.name = body.name || product.name;
   product.description = body.description || product.description;
   product.price = body.price != null ? Number(body.price) : product.price;
+  product.weight = body.weight != null ? Number(body.weight) : product.weight;
   product.category = body.category || product.category;
   product.subCategory = body.subCategory || product.subCategory;
   product.sizes = body.sizes || product.sizes;
