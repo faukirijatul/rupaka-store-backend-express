@@ -42,6 +42,11 @@ export const addToCartService = async (userId: string, body: AddToCartBody) => {
 
   const cart = await getOrCreateCart(userId);
   const existingIndex = cart.products.findIndex((p) => p.product.toString() === productId && p.size === size);
+  const existingQty = existingIndex !== -1 ? cart.products[existingIndex].quantity : 0;
+  if (sizeObj.quantity < existingQty + quantity) {
+    throw { status: 400, message: 'Not enough quantity available' };
+  }
+
   if (existingIndex !== -1) {
     cart.products[existingIndex].quantity += quantity;
   } else {
@@ -71,11 +76,12 @@ export const bulkAddToCartService = async (
     if (!product) continue;
 
     const sizeObj = product.sizes.find((s) => s.size === size);
-    if (!sizeObj || sizeObj.quantity < quantity) continue;
-
     const existingIndex = cart.products.findIndex(
       (p) => p.product.toString() === product._id.toString() && p.size === size
     );
+    const existingQty = existingIndex !== -1 ? cart.products[existingIndex].quantity : 0;
+    if (!sizeObj || sizeObj.quantity < existingQty + quantity) continue;
+
     if (existingIndex !== -1) {
       cart.products[existingIndex].quantity += quantity;
     } else {
@@ -102,7 +108,7 @@ export const getCartService = async (userId: string) => {
 };
 
 export const updateCartItemService = async (userId: string, productId: string, size: string, quantity: number) => {
-  if (!productId || !size || !quantity)
+  if (!productId || !size || quantity === undefined || quantity === null)
     throw {
       status: 400,
       message: 'Product ID, size and quantity are required',

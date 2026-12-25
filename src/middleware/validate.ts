@@ -5,6 +5,7 @@ export function validate(schema: ZodSchema): RequestHandler {
   return (req, res, next) => {
     try {
       const parsed = schema.parse(req.body);
+      req.body = parsed;
       (req as any).validatedBody = parsed;
       next();
     } catch (error) {

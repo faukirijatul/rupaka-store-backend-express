@@ -36,7 +36,14 @@ export const createOrder: RequestHandler = async (req, res) => {
   } catch (error: unknown) {
     const err = error as Record<string, unknown>;
     if (typeof err.status === 'number') {
-      return res.status(err.status).json({ success: false, message: err.message as string, ...err });
+      const response: Record<string, unknown> = {
+        success: false,
+        message: err.message as string,
+      };
+      if (err.unavailableProducts !== undefined) {
+        response.unavailableProducts = err.unavailableProducts;
+      }
+      return res.status(err.status).json(response);
     }
     console.error(error);
     return res.status(500).json({

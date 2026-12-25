@@ -245,7 +245,7 @@ export const swaggerSpec = {
                   },
                   password: {
                     type: 'string',
-                    minLength: 6,
+                    minLength: 8,
                     example: 'password123',
                   },
                 },
@@ -322,11 +322,14 @@ export const swaggerSpec = {
           },
         },
         responses: {
-          '200': jsonResponse('Reset email sent', {
+          '200': jsonResponse('Generic success message to prevent email enumeration', {
             type: 'object',
             properties: {
               success: { type: 'boolean' },
-              message: { type: 'string', example: 'Reset email sent' },
+              message: {
+                type: 'string',
+                example: 'If an account exists with that email, a reset link has been sent',
+              },
             },
           }),
           '400': errorResponse('Invalid email address'),
@@ -892,7 +895,11 @@ export const swaggerSpec = {
           {
             name: 'sortBy',
             in: 'query',
-            schema: { type: 'string' },
+            schema: {
+              type: 'string',
+              enum: ['createdAt', 'totalAmount', 'status'],
+              default: 'createdAt',
+            },
             description: 'Field to sort by (default createdAt)',
           },
           {

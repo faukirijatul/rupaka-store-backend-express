@@ -72,7 +72,7 @@ describe('utils/jwt', () => {
         'token',
         expect.any(String),
         expect.objectContaining({
-          httpOnly: false,
+          httpOnly: true,
           secure: false,
           sameSite: 'lax',
           path: '/',

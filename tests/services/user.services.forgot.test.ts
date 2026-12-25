@@ -42,7 +42,10 @@ describe('services/user.services - forgotPasswordService', () => {
 
     const result = await forgotPasswordService('budi@test.com');
 
-    expect(result).toMatchObject({ success: true });
+    expect(result).toMatchObject({
+      success: true,
+      message: 'If an account exists with that email, a reset link has been sent',
+    });
     expect(user.resetPasswordToken).toEqual(expect.any(String));
     expect(user.resetPasswordExpires).toBeInstanceOf(Date);
     expect(user.save).toHaveBeenCalledTimes(1);
@@ -50,7 +53,10 @@ describe('services/user.services - forgotPasswordService', () => {
     const callArg = (emailSvc.sendEmail as jest.Mock).mock.calls[0][0];
     expect(callArg.to).toBe('budi@test.com');
     expect(callArg.subject).toMatch(/reset password/i);
-    const link = /reset-password\?token=[a-f0-9]+/.exec(callArg.html);
-    expect(link).not.toBeNull();
+    const match = /reset-password\?token=([a-f0-9]+)/.exec(callArg.html);
+    expect(match).not.toBeNull();
+    // Stored token in DB must be hashed, not the raw token sent in email
+    expect(user.resetPasswordToken).not.toBe(match![1]);
+    expect(user.resetPasswordToken).toHaveLength(64);
   });
 });

@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import mongoose from 'mongoose';
+import mongoose, { type FilterQuery } from 'mongoose';
 import 'dotenv/config';
 
 import Order from '@/models/order.model.js';
@@ -8,6 +8,8 @@ import Product from '@/models/product.model.js';
 import type { CreateOrderBody, IOrder, OrderStatus, PaymentMethod } from '@/types/index.js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string);
+const SERVER_DELIVERY_FEE = Number(process.env.DELIVERY_FEE) || 10000;
+const VALID_ORDER_SORT_FIELDS = ['createdAt', 'totalAmount', 'status'];
 
 interface AvailabilityResult {
   available: boolean;
@@ -22,20 +24,18 @@ interface AvailabilityResult {
 export const validateOrderAmounts = (
   availability: AvailabilityResult[],
   body: CreateOrderBody
-): { valid: boolean; calculatedSubtotal: number; calculatedTotal: number } => {
+): { valid: boolean; calculatedSubtotal: number; calculatedTotal: number; deliveryFee: number } => {
   const calculatedSubtotal = availability.reduce((acc, item) => acc + (item.price ?? 0) * (item.quantity ?? 0), 0);
-  const calculatedTotal = calculatedSubtotal + (body.deliveryFee ?? 0);
+  const deliveryFee = SERVER_DELIVERY_FEE;
+  const calculatedTotal = calculatedSubtotal + deliveryFee;
 
-  if (!Number.isFinite(body.deliveryFee) || body.deliveryFee < 0) {
-    return { valid: false, calculatedSubtotal, calculatedTotal };
-  }
   if (Math.abs(calculatedSubtotal - (body.amount ?? 0)) > 1) {
-    return { valid: false, calculatedSubtotal, calculatedTotal };
+    return { valid: false, calculatedSubtotal, calculatedTotal, deliveryFee };
   }
   if (Math.abs(calculatedTotal - (body.totalAmount ?? 0)) > 1) {
-    return { valid: false, calculatedSubtotal, calculatedTotal };
+    return { valid: false, calculatedSubtotal, calculatedTotal, deliveryFee };
   }
-  return { valid: true, calculatedSubtotal, calculatedTotal };
+  return { valid: true, calculatedSubtotal, calculatedTotal, deliveryFee };
 };
 
 export const checkProductsAvailability = async (
@@ -168,7 +168,7 @@ export const createCODOrder = async (userId: string, body: CreateOrderBody) => {
     user: userId,
     products: payload.products,
     amount: validated.calculatedSubtotal,
-    deliveryFee: body.deliveryFee ?? 0,
+    deliveryFee: validated.deliveryFee,
     totalAmount: validated.calculatedTotal,
     deliveryData: body.deliveryData,
     paymentMethod: body.paymentMethod,
@@ -176,20 +176,42 @@ export const createCODOrder = async (userId: string, body: CreateOrderBody) => {
     status: 'Placed',
   });
 
-  await Promise.all(
-    payload.products.map(async (item) => {
-      await Product.findByIdAndUpdate(
-        item.product,
-        {
-          $inc: {
-            'sizes.$[size].quantity': -(item.quantity ?? 0),
-            sold: item.quantity ?? 0,
-          },
+  const decrementedItems: OrderPayload['products'] = [];
+  for (const item of payload.products) {
+    const updatedProduct = await Product.findOneAndUpdate(
+      {
+        _id: item.product,
+        sizes: { $elemMatch: { size: item.size, quantity: { $gte: item.quantity } } },
+      },
+      {
+        $inc: {
+          'sizes.$[size].quantity': -item.quantity,
+          sold: item.quantity,
         },
-        { arrayFilters: [{ 'size.size': item.size }], new: true }
+      },
+      { arrayFilters: [{ 'size.size': item.size }], new: true }
+    );
+
+    if (!updatedProduct) {
+      await Promise.all(
+        decrementedItems.map((prev) =>
+          Product.findByIdAndUpdate(
+            prev.product,
+            {
+              $inc: {
+                'sizes.$[size].quantity': prev.quantity,
+                sold: -prev.quantity,
+              },
+            },
+            { arrayFilters: [{ 'size.size': prev.size }] }
+          )
+        )
       );
-    })
-  );
+      throw { status: 400, message: 'Some products are no longer available in the requested quantity' };
+    }
+
+    decrementedItems.push(item);
+  }
 
   const savedOrder = await order.save();
   await clearUserCart(userId);
@@ -222,7 +244,7 @@ export const createOnlineOrder = async (userId: string, body: CreateOrderBody) =
     user: userId,
     products: payload.products,
     amount: validated.calculatedSubtotal,
-    deliveryFee: body.deliveryFee ?? 0,
+    deliveryFee: validated.deliveryFee,
     totalAmount: validated.calculatedTotal,
     deliveryData: body.deliveryData,
     paymentMethod: body.paymentMethod,
@@ -240,12 +262,12 @@ export const createOnlineOrder = async (userId: string, body: CreateOrderBody) =
     },
     quantity: item.quantity ?? 1,
   }));
-  if (body.deliveryFee && body.deliveryFee > 0) {
+  if (validated.deliveryFee > 0) {
     lineItems.push({
       price_data: {
         currency: 'idr',
         product_data: { name: 'Delivery Fee' },
-        unit_amount: body.deliveryFee * 100,
+        unit_amount: validated.deliveryFee * 100,
       },
       quantity: 1,
     });
@@ -259,7 +281,7 @@ export const createOnlineOrder = async (userId: string, body: CreateOrderBody) =
     cancel_url: `${process.env.ORIGIN}/cart`,
     metadata: {
       userId: userId.toString(),
-      totalAmount: String(body.totalAmount),
+      totalAmount: String(validated.calculatedTotal),
       orderId: savedOrder._id.toString(),
     },
   });
@@ -385,8 +407,9 @@ export const getAllOrdersService = async (query: Record<string, unknown>) => {
 
   const sort: Record<string, 1 | -1> = {};
   const sortBy = (query.sortBy as string) || 'createdAt';
+  const sanitizedSortBy = VALID_ORDER_SORT_FIELDS.includes(sortBy) ? sortBy : 'createdAt';
   const sortOrder = (query.sortOrder as string) || 'desc';
-  sort[sortBy] = sortOrder === 'asc' ? 1 : -1;
+  sort[sanitizedSortBy] = sortOrder === 'asc' ? 1 : -1;
 
   const orders = await Order.find(filter)
     .populate({
@@ -409,8 +432,6 @@ export const getAllOrdersService = async (query: Record<string, unknown>) => {
     orders,
   };
 };
-
-import type { FilterQuery } from 'mongoose';
 
 export const getOrderByIdService = async (orderId: string, userId: string, isAdmin: boolean) => {
   if (!mongoose.Types.ObjectId.isValid(orderId)) {

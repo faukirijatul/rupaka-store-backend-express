@@ -132,7 +132,6 @@ export const updateProductService = async (id: string, body: UpdateProductInput,
 
   const existingImages = body.existingImages ?? [];
   const imagesToDelete = product.image.filter((img) => !existingImages.includes(img.public_id));
-  await Promise.all(imagesToDelete.map((img) => deleteImage(img.public_id)));
 
   product.name = body.name || product.name;
   product.description = body.description || product.description;
@@ -152,6 +151,8 @@ export const updateProductService = async (id: string, body: UpdateProductInput,
     await Promise.all(newImagePublicIds.map((publicId) => deleteImage(publicId)));
     throw error;
   }
+
+  await Promise.all(imagesToDelete.map((img) => deleteImage(img.public_id)));
 
   const transformedProduct = {
     name: product.name,

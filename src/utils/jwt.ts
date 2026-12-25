@@ -7,7 +7,7 @@ import type { IUser } from '@/types/index.js';
 const isProduction = process.env.NODE_ENV === 'production';
 
 const baseCookieOptions: CookieOptions = {
-  httpOnly: isProduction,
+  httpOnly: true,
   secure: isProduction,
   sameSite: isProduction ? 'none' : 'lax',
   path: '/',

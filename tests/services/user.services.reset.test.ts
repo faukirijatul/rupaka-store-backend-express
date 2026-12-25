@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { resetPasswordService } from '../../src/services/user.services.js';
 import User from '../../src/models/user.model.js';
 
@@ -28,10 +29,11 @@ describe('services/user.services - resetPasswordService', () => {
   });
 
   it('updates the password, clears the reset token, and bumps tokenVersion', async () => {
+    const hashedToken = crypto.createHash('sha256').update('token-abc').digest('hex');
     const user = {
       name: 'Budi',
       password: 'oldpassword123',
-      resetPasswordToken: 'token-abc',
+      resetPasswordToken: hashedToken,
       resetPasswordExpires: new Date(Date.now() + 60 * 60 * 1000),
       tokenVersion: 1,
       save: jest.fn().mockResolvedValue(undefined),
@@ -49,7 +51,7 @@ describe('services/user.services - resetPasswordService', () => {
     expect(user.save).toHaveBeenCalledTimes(1);
     expect(User.findOne).toHaveBeenCalledWith(
       expect.objectContaining({
-        resetPasswordToken: 'token-abc',
+        resetPasswordToken: hashedToken,
         resetPasswordExpires: { $gt: expect.any(Date) },
       })
     );

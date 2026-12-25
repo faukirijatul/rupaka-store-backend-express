@@ -24,7 +24,11 @@ export interface UpdateUserInput {
   password?: string;
 }
 
+const MIN_PASSWORD_LENGTH = 8;
+const GENERIC_FORGOT_PASSWORD_MESSAGE = 'If an account exists with that email, a reset link has been sent';
+
 const hashPassword = async (password: string) => bcrypt.hash(password, 10);
+const hashResetToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 
 const stripPassword = <T>(user: T): Omit<T, 'password'> => {
   const { password: _pw, ...rest } = user as any;
@@ -37,7 +41,8 @@ export const registerService = async (body: RegisterInput) => {
   if (await User.findOne({ email })) throw { status: 400, message: 'User already exists' };
   if (!validator.isEmail(email)) throw { status: 400, message: 'Invalid email address' };
   if (!validator.isLength(name, { min: 2 })) throw { status: 400, message: 'Name must be at least 2 characters' };
-  if (!validator.isLength(password, { min: 6 })) throw { status: 400, message: 'Password must be at least 6 characters' };
+  if (!validator.isLength(password, { min: MIN_PASSWORD_LENGTH }))
+    throw { status: 400, message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` };
 
   const newUser = (await User.create({ name, email, password: await hashPassword(password) })).toObject();
   await sendEmailQuiet({
@@ -74,26 +79,26 @@ export const loginService = async (body: LoginInput, res: any) => {
 
 export const forgotPasswordService = async (email: string): Promise<{ success: boolean; message?: string }> => {
   if (!validator.isEmail(email)) throw { status: 400, message: 'Invalid email address' };
-  
+
   const user = await User.findOne({ email });
-  if (!user) return { success: true, message: 'No account found with that email' };
-  
+  if (!user) return { success: true, message: GENERIC_FORGOT_PASSWORD_MESSAGE };
+
   const token = crypto.randomBytes(32).toString('hex');
-  user.resetPasswordToken = token;
+  user.resetPasswordToken = hashResetToken(token);
   user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000);
   await user.save();
-  
-  const clientUrl = process.env.CLIENT_URL?.split(',')[0]?.trim() || 'https://rupaka.fauki.com';
+
+  const clientUrl = process.env.CLIENT_URL?.split(',')[0]?.trim();
   const resetUrl = `${clientUrl}/reset-password?token=${token}`;
-  
+
   await sendEmail({
     to: email,
     subject: 'Reset password for your Rupaka account',
     text: `Reset your password: ${resetUrl}`,
     html: resetPasswordEmailTemplate({ name: user.name, resetUrl }),
   });
-  
-  return { success: true, message: 'Reset email sent' };
+
+  return { success: true, message: GENERIC_FORGOT_PASSWORD_MESSAGE };
 };
 
 export const getUserProfileService = async (userId: string) => {
@@ -126,8 +131,8 @@ export const updateUserService = async (userId: string, body: UpdateUserInput) =
   }
 
   if (password) {
-    if (!validator.isLength(password, { min: 6 }))
-      throw { status: 400, message: 'Password must be at least 6 characters' };
+    if (!validator.isLength(password, { min: MIN_PASSWORD_LENGTH }))
+      throw { status: 400, message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` };
     updateData.password = await hashPassword(password);
   }
 
@@ -151,11 +156,11 @@ export const logoutService = (res: any) => {
 
 export const resetPasswordService = async (token: string, password: string) => {
   if (!token) throw { status: 400, message: 'Reset token is required' };
-  if (!validator.isLength(password, { min: 8 }))
-    throw { status: 400, message: 'Password must be at least 8 characters' };
+  if (!validator.isLength(password, { min: MIN_PASSWORD_LENGTH }))
+    throw { status: 400, message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` };
 
   const user = await User.findOne({
-    resetPasswordToken: token,
+    resetPasswordToken: hashResetToken(token),
     resetPasswordExpires: { $gt: new Date() },
   });
   if (!user) throw { status: 400, message: 'Invalid or expired reset token' };
