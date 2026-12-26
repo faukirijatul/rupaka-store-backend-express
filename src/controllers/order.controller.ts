@@ -19,7 +19,8 @@ export const createOrder: RequestHandler = asyncHandler(async (req, res) => {
   }
 
   if (body.paymentMethod === 'online') {
-    const result = await orderSvc.createOnlineOrder(userId, body);
+    const requestOrigin = (req.headers?.origin || req.headers?.referer) as string | undefined;
+    const result = await orderSvc.createOnlineOrder(userId, body, requestOrigin);
     return res.status(200).json({
       success: true,
       message: 'Midtrans checkout session created',
