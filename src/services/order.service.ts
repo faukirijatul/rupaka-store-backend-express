@@ -223,7 +223,27 @@ export const createCODOrder = async (userId: string, body: CreateOrderBody) => {
   return savedOrder;
 };
 
-export const createOnlineOrder = async (userId: string, body: CreateOrderBody) => {
+const resolveClientUrl = (requestOrigin?: string): string => {
+  const allowedOrigins = (process.env.CLIENT_URL || '')
+    .split(',')
+    .map((url) => url.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+
+  if (requestOrigin) {
+    try {
+      const normalizedOrigin = new URL(requestOrigin).origin.replace(/\/$/, '');
+      if (allowedOrigins.includes(normalizedOrigin)) {
+        return normalizedOrigin;
+      }
+    } catch {
+      // Ignore malformed Origin/Referer headers and fall back below.
+    }
+  }
+
+  return (process.env.ORIGIN || allowedOrigins[0] || 'http://localhost:5173').trim().replace(/\/$/, '');
+};
+
+export const createOnlineOrder = async (userId: string, body: CreateOrderBody, requestOrigin?: string) => {
   if (!body.products || body.products.length === 0) throw { status: 400, message: 'No products found' };
   if (!body.products.every((p) => Number.isInteger(p.quantity) && p.quantity >= 1))
     throw {
@@ -290,9 +310,7 @@ export const createOnlineOrder = async (userId: string, body: CreateOrderBody) =
     });
   }
 
-  const clientUrl = (process.env.CLIENT_URL?.split(',')[0] || process.env.ORIGIN || 'http://localhost:5173')
-    .trim()
-    .replace(/\/$/, '');
+  const clientUrl = resolveClientUrl(requestOrigin);
 
   const snap = await createSnapTransaction({
     orderId: orderCode,
